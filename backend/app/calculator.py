@@ -439,10 +439,10 @@ def total_training_days(start: Optional[date], today: date, end: Optional[date] 
 
 
 def calculate_attendance(full_days: float, half_days: float, total_working_days: float) -> float:
-    """Attendance % = ((full days + half days × 0.5) / total working days) × 100.
+    """Attendance % = ((full days + half days × 0.5) / class days) × 100.
 
-    This is the dashboard rule. It is rounded to 2 decimal places. It is not claimed
-    as an official Kaushal Bharat formula.
+    Rounded to the nearest whole number, the same way the Kaushal candidate
+    list stores 81 and prints it as 81.00.
     """
     full = _non_negative(full_days)
     half = _non_negative(half_days)
@@ -488,7 +488,8 @@ def _non_negative(value: float) -> Decimal:
 
 def _percentage(credits: Decimal, total: Decimal) -> float:
     percentage = (credits / total) * Decimal(100)
-    return float(percentage.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    whole = percentage.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return float(whole)
 
 
 def is_eligible_day(
@@ -558,11 +559,12 @@ def summarize_candidate(
 ) -> AttendanceTotals:
     """One attendance percentage for every screen.
 
-    Attendance % = ((full days + half days × 0.5) / days class was held) × 100.
-    The caller passes only days the batch actually held class. Sundays,
-    holidays, and future dates are excluded. A day before enrollment is absent.
-    A class day with no mark is absent. Today is left out until that day's
-    attendance is finalized.
+    Attendance % = ((full days + half days × 0.5) / class days in the batch) × 100,
+    rounded to the nearest whole number. The caller passes every weekday from
+    the batch start through the batch end. Sundays, holidays, and future dates
+    are excluded. A day before enrollment is absent. A class day with no punch
+    is absent. A check-in without a check-out is a full day. Grace days stay
+    full days. Today is left out until that day's attendance is finalized.
     """
     totals = AttendanceTotals()
     for day in portal_days:
@@ -609,6 +611,8 @@ def summarize_candidate(
     except (TypeError, ValueError):
         threshold = 75.0
     totals.days_to_threshold = full_days_to_reach(totals.attendance_credits, totals.eligible_days, threshold)
+    if totals.verified_percent is not None and totals.verified_percent >= threshold:
+        totals.days_to_threshold = None
     if totals.eligible_days:
         totals.coverage_percent = float(
             (Decimal(totals.verified_days) / Decimal(totals.eligible_days) * Decimal(100)).quantize(
@@ -705,13 +709,31 @@ def _portal_credit(record: dict) -> Optional[tuple[str, float]]:
     return None
 
 
+def _one_punch(record: dict) -> bool:
+    """A check-in without a check-out, or a check-out without a check-in.
+
+    Out 00:00:00 is a missing check-out. Invalid clocks are not a punch.
+    """
+    in_clock, in_invalid = parse_clock(record.get("in_time"))
+    out_clock, out_invalid = parse_clock(record.get("out_time"))
+    if in_invalid or out_invalid:
+        return False
+    if out_clock == time(0, 0):
+        out_clock = None
+    return (in_clock is None) != (out_clock is None)
+
+
 def _credit(record: Optional[dict]) -> tuple[str, Optional[float]]:
-    """Day credit follows DDU-GKY SOP hours (calculated_status), not portal overrides."""
+    """Day credit for the Kaushal percentage.
+
+    A single punch earns a full day. Two punches follow the timetable:
+    full, half, or absent. A stored portal label cannot override that.
+    """
     if not record:
         return "absent", 0.0
+    if _one_punch(record):
+        return "full_day", 1.0
     status = record.get("calculated_status") or ""
-    if status == "full_day" and _unearned_full_day(record):
-        return "absent", 0.0
     if status == "full_day":
         return "full_day", 1.0
     if status == "half_day":

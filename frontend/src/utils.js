@@ -5,7 +5,7 @@ export function calculateAttendance(fullDays, halfDays, totalWorkingDays) {
   if (![full, half, total].every((value) => Number.isFinite(value) && value >= 0)) return 0;
   if (total <= 0) return 0;
   const credits = Math.min(full + half * 0.5, total);
-  return Number(((credits / total) * 100).toFixed(2));
+  return Math.round((credits / total) * 100);
 }
 
 export function percent(value) {

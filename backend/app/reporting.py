@@ -15,8 +15,6 @@ from .calculator import (
     calculate_attendance,
     enrollment_window,
     format_minutes,
-    grace_days_to_demote,
-    sop_limits,
     EXCLUDED_TRAINING_DAYS,
     hours_decimal,
     now_iso,
@@ -27,6 +25,7 @@ from .calculator import (
     score_working_day,
     summarize_candidate,
     today_ist,
+    total_training_days,
     validate_rules,
 )
 from .db import get_json, set_json, upsert_batch
@@ -165,6 +164,11 @@ def _portal_days(dates: list[dict]) -> list[date]:
     return sorted(set(days))
 
 
+def _scored_index(context: dict) -> dict[tuple[int, date], dict]:
+    """Stored day rows. Grace days stay full days, matching the Kaushal percentage."""
+    return _records_index(context["records"])
+
+
 def _records_index(records: list[dict]) -> dict[tuple[int, date], dict]:
     indexed = {}
     for record in records:
@@ -180,29 +184,28 @@ def _batch_end(context: dict) -> date | None:
 
 
 def _total_days(context: dict) -> list[date]:
-    """Days class was held for this batch.
+    """Every class day in the batch window.
 
-    A day counts when the portal listed it or any candidate has a punch.
-    Sundays, future dates, and dates outside the batch are left out. A weekday
-    with no class is not an absence.
+    Non-Sundays from the batch start through today, or through the batch end
+    when that is sooner. A weekday in that window counts even when this
+    candidate has no punch. Sundays, holidays, and future dates are left out.
+    Without a batch start, only days the portal listed or someone punched.
     """
+    start = context.get("batch_start")
+    end = _batch_end(context)
+    today = context["today"]
+    if start:
+        return total_training_days(start, today, end)
     days = set(_portal_days(context["dates"]))
     for record in context["records"]:
         parsed = parse_date(record.get("attendance_date"))
         if parsed:
             days.add(parsed)
-    start = context.get("batch_start")
-    end = _batch_end(context)
-    today = context["today"]
     kept = []
     for day in sorted(days):
-        if day > today:
-            continue
-        if start and day < start:
+        if day > today or day.weekday() == 6 or day in EXCLUDED_TRAINING_DAYS:
             continue
         if end and day > end:
-            continue
-        if day.weekday() == 6 or day in EXCLUDED_TRAINING_DAYS:
             continue
         kept.append(day)
     return kept
@@ -210,7 +213,7 @@ def _total_days(context: dict) -> list[date]:
 
 def candidate_stats(context: dict) -> list[dict]:
     days = _total_days(context) if context["records"] or context["dates"] else []
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     rows = []
     for candidate in context["candidates"]:
         enrollment, removal = enrollment_window(candidate, context["batch_start"])
@@ -258,7 +261,7 @@ def dashboard(conn: sqlite3.Connection, selected: str | None = None) -> dict:
         selected_day = elapsed[-1] if elapsed else (days[-1] if days else None)
     selected_iso = selected_day.isoformat() if selected_day else None
     selected_row = date_rows.get(selected_iso) if selected_iso else None
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     counts = {key: 0 for key in ("full_day", "half_day", "absent", "insufficient", "incomplete", "not_verified")}
     detail_ready = bool(selected_row and selected_row.get("detail_synced"))
     if selected_day and detail_ready:
@@ -459,7 +462,7 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
         if end and day > end:
             continue
         days.append((day, by_date.get(day.isoformat()) or {}))
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     stats = {row["id"]: row for row in candidate_stats(context)}
     matrix_rows = []
     for candidate in context["candidates"]:
@@ -518,7 +521,7 @@ def candidate_profile(conn: sqlite3.Connection, candidate_pk: int) -> dict | Non
         return None
     stats = next(item for item in candidate_stats(context) if int(item["id"]) == int(candidate_pk))
     enrollment, removal = enrollment_window(candidate, context["batch_start"])
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     timeline = []
     monthly: dict[str, dict] = {}
     for day in _total_days(context):
@@ -616,6 +619,9 @@ def attendance_cell(conn: sqlite3.Connection, candidate_pk: int, attendance_date
         ]
         record_dict["official_categories"] = _categories(record_dict)
     enrollment, removal = enrollment_window(candidate, context["batch_start"])
+    scored = _scored_index(context).get((int(candidate_pk), day))
+    if scored is not None:
+        record_dict = scored
     cell = cell_status(
         day,
         record_dict,
@@ -831,7 +837,6 @@ def recalculate_all(conn: sqlite3.Connection, rules: dict | None = None) -> int:
     clip_start = None if rules.get("count_time_outside_schedule", True) else clocks["training_start"]
     clip_end = None if rules.get("count_time_outside_schedule", True) else clocks["training_end"]
     updated = 0
-    pending: list[tuple] = []
     records = conn.execute("SELECT * FROM attendance_records").fetchall()
     for record in records:
         sessions = conn.execute(
@@ -893,28 +898,6 @@ def recalculate_all(conn: sqlite3.Connection, rules: dict | None = None) -> int:
             ),
         )
         updated += 1
-        pending.append((int(record["candidate_pk"]), day, result.calculated_status, result.grace_band, int(record["id"])))
-    by_candidate: dict[int, list] = {}
-    for candidate_pk, day, status, grace, record_id in pending:
-        by_candidate.setdefault(candidate_pk, []).append((day, status, grace, record_id))
-    for rows in by_candidate.values():
-        _full_limit, _absent_after, occasions = sop_limits(scheduled_qualifying_minutes(rules))
-        demoted = grace_days_to_demote(
-            ((day, grace and status == "full_day") for day, status, grace, _record_id in rows),
-            occasions,
-        )
-        for day, _status, _grace, record_id in rows:
-            if day in demoted:
-                conn.execute(
-                    """
-                    UPDATE attendance_records
-                    SET calculated_status = 'half_day',
-                        official_status = 'half_day',
-                        official_categories = ?
-                    WHERE id = ?
-                    """,
-                    (json.dumps(["half_day"]), record_id),
-                )
     return updated
 
 
@@ -923,7 +906,7 @@ def daily_export_rows(conn: sqlite3.Connection, attendance_date: str) -> list[di
     day = parse_date(attendance_date)
     if day is None:
         raise ValueError("Choose a valid attendance date.")
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     stats = {row["id"]: row for row in candidate_stats(context)}
     rows = []
     for candidate in context["candidates"]:
@@ -939,7 +922,7 @@ def monthly_export_rows(conn: sqlite3.Connection, month: str) -> list[dict]:
     if len(month) != 7 or month[4] != "-":
         raise ValueError("Month must look like YYYY-MM.")
     context = load_context(conn)
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     stats = {row["id"]: row for row in candidate_stats(context)}
     rows = []
     for row in context["dates"]:
@@ -980,7 +963,7 @@ def candidate_export_sheets(conn: sqlite3.Connection) -> list[tuple[str, list[di
             }
         )
     detail = []
-    indexed = _records_index(context["records"])
+    indexed = _scored_index(context)
     for candidate in context["candidates"]:
         enrollment, removal = enrollment_window(candidate, context["batch_start"])
         stat = next(item for item in stats if item["id"] == candidate["id"])

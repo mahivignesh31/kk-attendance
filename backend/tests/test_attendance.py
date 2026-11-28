@@ -189,6 +189,27 @@ def test_double_shift_uses_the_shorter_sop_table():
     assert sop_status(130, 0, 180)[0] == "absent"
 
 
+def test_grace_days_stay_full_in_the_percentage():
+    start = date(2026, 11, 2)
+    days = [start + timedelta(days=offset) for offset in range(3)]
+    records = {
+        day: {"calculated_status": "full_day", "in_time": "09:20:00", "out_time": "18:00:00"}
+        for day in days
+    }
+    totals = summarize_candidate(
+        days,
+        records,
+        today=days[-1] + timedelta(days=1),
+        rules=RULES,
+        enrollment=days[0],
+        removal=None,
+    )
+    assert totals.full_days == 3
+    assert totals.half_days == 0
+    assert totals.absent_days == 0
+    assert totals.verified_percent == 100.0
+
+
 def test_the_third_grace_day_in_fifteen_days_becomes_a_half_day():
     start = date(2026, 11, 2)
     flagged = [(start + timedelta(days=offset), True) for offset in (0, 1, 2)]
@@ -227,20 +248,22 @@ def _friday() -> date:
     return cursor
 
 
-def test_class_days_ignore_weekdays_when_class_was_not_held():
+def test_class_days_are_every_weekday_in_the_batch_window():
+    from app.calculator import total_training_days
     from app.reporting import _total_days
 
     context = {
-        "batch_start": date(2025, 12, 31),
-        "today": date(2026, 4, 9),
-        "batch": {"expected_end_date": "2026-04-09"},
-        "dates": [
-            {"attendance_date": "2026-01-08"},
-            {"attendance_date": "2026-01-11"},
-        ],
-        "records": [{"attendance_date": "2026-01-09", "candidate_pk": 1}],
+        "batch_start": date(2026, 1, 27),
+        "today": date(2026, 11, 28),
+        "batch": {"expected_end_date": "2026-05-15"},
+        "dates": [{"attendance_date": "2026-01-28"}],
+        "records": [{"attendance_date": "2026-01-28", "candidate_pk": 1}],
     }
-    assert _total_days(context) == [date(2026, 1, 8), date(2026, 1, 9)]
+    days = _total_days(context)
+    assert days == total_training_days(date(2026, 1, 27), date(2026, 11, 28), date(2026, 5, 15))
+    assert len(days) == 94
+    assert date(2026, 1, 27) in days
+    assert date(2026, 2, 1) not in days
 
 
 def test_percentage_uses_every_day_through_today():
@@ -285,7 +308,7 @@ def test_a_day_with_no_attendance_mark_is_absent():
         enrollment=friday,
         removal=None,
     )
-    assert totals.verified_percent == 33.33
+    assert totals.verified_percent == 33.0
     assert totals.absent_days == 2
     assert totals.insufficient_days == 1
     assert totals.unverified_days == 0
@@ -349,20 +372,22 @@ def test_full_days_to_reach_75():
     assert full_days_to_reach(0, 0, 75) is None
 
 
-def test_attendance_formula_rounds_to_two_decimals():
-    assert calculate_attendance(19, 1, 28) == 69.64
-    assert calculate_attendance(20, 0, 28) == 71.43
-    assert calculate_attendance(25, 0, 28) == 89.29
-    assert calculate_attendance(15, 5, 25) == 70.00
-    assert calculate_attendance(0, 0, 28) == 0.00
-    assert calculate_attendance(28, 0, 28) == 100.00
-    assert calculate_attendance(0, 0, 0) == 0.00
+def test_attendance_formula_rounds_to_a_whole_number():
+    assert calculate_attendance(19, 1, 28) == 70.0
+    assert calculate_attendance(20, 0, 28) == 71.0
+    assert calculate_attendance(25, 0, 28) == 89.0
+    assert calculate_attendance(15, 5, 25) == 70.0
+    assert calculate_attendance(0, 0, 28) == 0.0
+    assert calculate_attendance(28, 0, 28) == 100.0
+    assert calculate_attendance(0, 0, 0) == 0.0
+    # Kulli Sunny: 70 full days and 12 half days over 94 class days is 76 / 94.
+    assert calculate_attendance(70, 12, 94) == 81.0
 
 
 def test_batch_percentage_uses_the_same_formula():
     weighted = calculate_attendance(19 + 10, 1, 28 + 10)
-    plain_average = round((69.64 + 100) / 2, 2)
-    assert weighted == 77.63
+    plain_average = (70 + 100) / 2
+    assert weighted == 78.0
     assert weighted != plain_average
 
 
@@ -416,11 +441,11 @@ def test_sop_absent_wins_over_portal_present_label():
     assert on_job.verified_percent == 100.0
 
 
-def test_stale_full_day_without_checkout_counts_as_absent():
+def test_check_in_without_checkout_counts_as_a_full_day():
     from app.calculator import cell_status
 
     day = date(2026, 11, 6)
-    midnight_row = {"calculated_status": "full_day", "official_status": "present", "in_time": "08:37:13", "out_time": "00:00:00"}
+    midnight_row = {"calculated_status": "absent", "official_status": "absent", "in_time": "08:37:13", "out_time": "00:00:00"}
     totals = summarize_candidate(
         [day],
         {day: midnight_row},
@@ -429,20 +454,20 @@ def test_stale_full_day_without_checkout_counts_as_absent():
         enrollment=day,
         removal=None,
     )
-    assert totals.full_days == 0
-    assert totals.absent_days == 1
-    assert totals.verified_percent == 0.0
+    assert totals.full_days == 1
+    assert totals.absent_days == 0
+    assert totals.verified_percent == 100.0
     lone = summarize_candidate(
         [day],
-        {day: {"calculated_status": "full_day", "official_status": "present", "in_time": "09:10:00", "out_time": None}},
+        {day: {"calculated_status": "absent", "official_status": "absent", "in_time": "09:10:00", "out_time": None}},
         today=day + timedelta(days=1),
         rules=RULES,
         enrollment=day,
         removal=None,
     )
-    assert lone.full_days == 0
-    assert lone.absent_days == 1
-    assert lone.verified_percent == 0.0
+    assert lone.full_days == 1
+    assert lone.absent_days == 0
+    assert lone.verified_percent == 100.0
     cell = cell_status(
         day,
         midnight_row,
@@ -451,7 +476,7 @@ def test_stale_full_day_without_checkout_counts_as_absent():
         enrollment=day,
         removal=None,
     )
-    assert cell["status"] == "absent"
+    assert cell["status"] == "full_day"
     assert cell["grace"] is False
 
 

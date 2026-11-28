@@ -53,7 +53,7 @@ export default function CandidateProfile() {
           <Info label="Attendance credits" value={person.attendance_credits} />
         </dl>
         <p className="mt-4 text-xs leading-5 text-slate-500">
-          Classroom attendance % = ((full days + half days × 0.5) / total working days) × 100, rounded to 2 decimals. Only the classroom marks are used: Present, Half day, and Absent. RF and OJT are not included. A portal Present mark still counts when RF is also listed. Otherwise the DDU-GKY 2.0 one-shift table is used. 19 full days and 1 half day out of 28 working days is 69.64%. Sundays and configured holidays are left out. A day before enrollment, and a completed working day with no classroom mark, are absent. Today is left out until that day's attendance is finalized.
+          Classroom attendance % = (full days + half days × 0.5) / class days in the batch × 100, rounded to the nearest whole number. Class days are the weekdays from the batch start through the batch end. 0–60 minutes late or early is a full day. 61–240 minutes is a half day. More than 4 hours off, or a punch that is not a real session, is absent. A check-in without a check-out counts as a full day. A class day with no punch is absent.
         </p>
       </div>
 
