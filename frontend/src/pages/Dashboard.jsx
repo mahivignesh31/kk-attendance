@@ -40,7 +40,11 @@ export default function Dashboard() {
             {data.batch.pia} · {data.batch.state}
           </p>
         </div>
-        <label className="text-sm text-slate-600">
+        <div className="flex flex-wrap items-end gap-3">
+          {data.batch?.batch_code && (
+            <a className="rounded-xl bg-plum-700 px-3 py-2 text-sm font-semibold text-white" href={apiUrl(`/api/export/planned-attendance?batch_code=${encodeURIComponent(data.batch.batch_code)}`)}>Download Excel</a>
+          )}
+          <label className="text-sm text-slate-600">
           Report date
           <select className="mt-1 block rounded-xl border border-plum-100 bg-white px-3 py-2" value={date} onChange={(event) => setDate(event.target.value)}>
             {data.portal_dates.length === 0 && <option value="">No portal dates yet</option>}
@@ -48,7 +52,8 @@ export default function Dashboard() {
               <option key={item} value={item}>{longDate(item)}</option>
             ))}
           </select>
-        </label>
+          </label>
+        </div>
       </div>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
