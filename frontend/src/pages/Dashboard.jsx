@@ -71,10 +71,17 @@ export default function Dashboard() {
       </section>
 
       <section className="rounded-2xl bg-white p-5 shadow-card">
-        <h2 className="font-semibold">Planned Classroom Attendance %</h2>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
-          Each row shows the percentage, credited days out of the saved plan, and how many full days are left to reach {data.rules?.low_attendance_threshold ?? 75}%.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Planned Classroom Attendance %</h2>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+              Each row shows the percentage, credited days out of the saved plan, and how many full days are left to reach {data.rules?.low_attendance_threshold ?? 75}%.
+            </p>
+          </div>
+          {data.batch?.batch_code && (
+            <a className="rounded-xl bg-plum-700 px-3 py-2 text-sm font-semibold text-white" href={apiUrl(`/api/export/planned-attendance?batch_code=${encodeURIComponent(data.batch.batch_code)}`)}>Download Excel</a>
+          )}
+        </div>
         {data.batch.planned_classroom_days == null ? (
           <p className="mt-4 text-sm text-slate-700">Planned classroom days not set.</p>
         ) : (data.planned_attendance || []).length === 0 ? (

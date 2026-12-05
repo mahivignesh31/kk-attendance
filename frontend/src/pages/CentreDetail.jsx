@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, apiUrl } from "../api";
 import { PlannedClassroomDaysField } from "../components/PlannedClassroomAttendance";
 
 const EMPTY = {
@@ -156,6 +156,7 @@ export default function CentreDetail() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className="rounded-xl border border-plum-100 px-3 py-2 text-sm font-semibold" onClick={async () => { await api("/api/batches/activate", { method: "POST", body: JSON.stringify({ batch_code: batch.batch_code }) }); navigate("/candidates"); }}>View candidates</button>
               <button type="button" className="rounded-xl border border-plum-100 px-3 py-2 text-sm font-semibold" onClick={async () => { await api("/api/batches/activate", { method: "POST", body: JSON.stringify({ batch_code: batch.batch_code }) }); navigate("/matrix"); }}>View attendance</button>
+              <a className="rounded-xl border border-plum-100 px-3 py-2 text-sm font-semibold" href={apiUrl(`/api/export/planned-attendance?batch_code=${encodeURIComponent(batch.batch_code)}`)}>Download Excel</a>
               {payload.role !== "centre" && (
                 <button type="button" className="rounded-xl bg-plum-700 px-3 py-2 text-sm font-semibold text-white" onClick={() => syncBatch(batch.batch_code)}>Sync Attendance</button>
               )}

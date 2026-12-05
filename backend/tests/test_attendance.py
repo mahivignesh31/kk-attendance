@@ -1272,6 +1272,34 @@ def test_planned_days_follow_the_batch_code_and_a_saved_edit_survives_reload(tmp
     assert other["planned_classroom_days"] == 40
 
 
+def test_planned_attendance_excel_lists_one_batch(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATTENDANCE_DB", str(tmp_path / "planned-export.db"))
+    from app.db import init_db, read_conn, set_planned_classroom_days, transaction, upsert_batch
+    from app.reporting import planned_attendance_export_rows
+
+    init_db()
+    with transaction() as conn:
+        batch_id = upsert_batch(conn, _batch_settings("BT26D023667", "KKERS-ONGOLE"))
+        set_planned_classroom_days(conn, "BT26D023667", 64)
+        other_id = upsert_batch(conn, _batch_settings("BT26D099999", "Other Centre"))
+        set_planned_classroom_days(conn, "BT26D099999", 30)
+        person = _insert_candidate(
+            conn, name="Pavani", candidate_id="2628000001", batch_id=batch_id, batch_code="BT26D023667"
+        )
+        _insert_record(conn, person, batch_id, _punch(date(2026, 10, 16)))
+        other = _insert_candidate(
+            conn, name="Other Person", candidate_id="2628000002", batch_id=other_id, batch_code="BT26D099999"
+        )
+        _insert_record(conn, other, other_id, _punch(date(2026, 10, 16)))
+    with read_conn() as conn:
+        rows = planned_attendance_export_rows(conn, "BT26D023667")
+    assert [row["Candidate"] for row in rows] == ["Pavani"]
+    assert rows[0]["Total planned days"] == 64
+    assert rows[0]["Credited days"] == 1.0
+    assert rows[0]["Percentage"] == 2
+    assert rows[0]["Full days to reach 75%"] == 47
+
+
 def test_dashboard_and_exports_share_planned_classroom_attendance(tmp_path, monkeypatch):
     monkeypatch.setenv("ATTENDANCE_DB", str(tmp_path / "metric.db"))
     fixed = date(2026, 12, 5)

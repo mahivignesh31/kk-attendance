@@ -210,6 +210,76 @@ def _planned_metrics(context: dict, candidate: dict, records: list[dict], report
     )
 
 
+def planned_attendance_export_rows(conn: sqlite3.Connection, batch_code: str) -> list[dict]:
+    """One Excel row per candidate for a single batch.
+
+    The percentage is the same whole number shown on screen. Total planned
+    days stay the saved plan. Days left are the full days still needed to
+    reach the batch threshold.
+    """
+    from decimal import ROUND_HALF_UP, Decimal
+
+    from .auth import actor
+
+    code = (batch_code or "").strip()
+    row = conn.execute("SELECT * FROM batches WHERE batch_code = ?", (code,)).fetchone()
+    if row is None:
+        raise ValueError(f"Batch {code} was not found.")
+    user = actor() or {}
+    if user.get("role") == "centre" and int(row["centre_id"] or 0) != int(user.get("centre_id") or 0):
+        raise ValueError(f"Batch {code} was not found.")
+    batch = _batch_from_row(row)
+    rules = validate_rules(get_json(conn, "rules") or {})
+    batch_id = int(row["id"])
+    candidates = [
+        dict(item)
+        for item in conn.execute(
+            """
+            SELECT * FROM candidates
+            WHERE batch_id = ? OR batch_registration_number = ?
+            ORDER BY sr_no, name, id
+            """,
+            (batch_id, code),
+        )
+    ]
+    records = [
+        dict(item)
+        for item in conn.execute("SELECT * FROM attendance_records WHERE batch_id = ?", (batch_id,))
+    ]
+    today = today_ist()
+    context = {
+        "batch": batch,
+        "rules": rules,
+        "candidates": candidates,
+        "dates": [],
+        "records": records,
+        "today": today,
+        "batch_start": parse_date(batch.get("batch_start_date")),
+        "planned_classroom_days": batch.get("planned_classroom_days"),
+        "report_date": today,
+    }
+    threshold = int(float(rules.get("low_attendance_threshold", 75)))
+    rows = []
+    for item in candidate_stats(context):
+        percent = item.get("planned_classroom_percent")
+        shown = ""
+        if percent is not None:
+            shown = int(Decimal(str(percent)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        rows.append(
+            {
+                "Candidate": item["name"],
+                "KP Id": item["candidate_id"],
+                "Batch": code,
+                "Total planned days": item.get("planned_classroom_days") if item.get("planned_classroom_days") is not None else "",
+                "Credited days": item.get("credited_classroom_days") if item.get("credited_classroom_days") is not None else "",
+                "Percentage": shown,
+                f"Full days to reach {threshold}%": item.get("planned_days_to_threshold") if item.get("planned_days_to_threshold") is not None else "",
+            }
+        )
+    rows.sort(key=lambda item: str(item["Candidate"]))
+    return rows
+
+
 def planned_columns(metrics: dict | None) -> dict:
     """Export columns for the planned metric. A missing total is not written as 0%."""
     from .calculator import PLANNED_DAYS_NOT_SET

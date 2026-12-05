@@ -36,6 +36,7 @@ from .reporting import (
     matrix,
     matrix_export_rows,
     monthly_export_rows,
+    planned_attendance_export_rows,
     save_settings,
 )
 from .sync_service import manager
@@ -1239,6 +1240,17 @@ def export_matrix():
     with read_conn() as conn:
         rows = matrix_export_rows(conn)
     return _xlsx(workbook_response([("Attendance Matrix", rows)], color_status=True), "attendance-matrix.xlsx")
+
+
+@router.get("/export/planned-attendance")
+def export_planned(batch_code: str):
+    try:
+        with read_conn() as conn:
+            rows = planned_attendance_export_rows(conn, batch_code)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in batch_code).strip("-") or "batch"
+    return _xlsx(workbook_response([("Planned Attendance", rows)]), f"planned-attendance-{safe}.xlsx")
 
 
 @router.get("/export/low-attendance")

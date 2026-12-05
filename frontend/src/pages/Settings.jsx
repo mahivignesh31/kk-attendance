@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, apiUrl } from "../api";
 import { PlannedClassroomDaysField } from "../components/PlannedClassroomAttendance";
 
 const RESET_PHRASE = "RESET LOCAL ATTENDANCE";
@@ -174,6 +174,7 @@ function BatchSection({ onMessage, onError }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>{batch.batch_code} · {batch.candidate_count} candidates{batch.batch_start_date ? ` · from ${batch.batch_start_date}` : ""}</span>
               <span className="flex flex-wrap gap-2">
+                <a className="rounded-lg border border-plum-100 bg-white px-3 py-1.5 font-semibold" href={apiUrl(`/api/export/planned-attendance?batch_code=${encodeURIComponent(batch.batch_code)}`)}>Download Excel</a>
                 {batch.batch_code === active ? (
                   <span className="font-semibold text-plum-800">On screen</span>
                 ) : (
