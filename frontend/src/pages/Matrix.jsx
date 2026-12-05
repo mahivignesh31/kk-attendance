@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { percent } from "../utils";
+import { PlannedFigure } from "../components/PlannedClassroomAttendance";
 import StatusMark from "../components/StatusMark";
 import CellDialog from "../components/CellDialog";
 
@@ -52,7 +52,10 @@ export default function Matrix() {
           <p className="text-sm text-slate-600">No attendance dates have been read from the portal. The 35 master candidates are still listed below, with no attendance invented for them.</p>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
             {rows.map((row) => (
-              <li key={row.id}><Link className="text-sm font-medium text-plum-800" to={`/candidates/${row.id}`}>{row.name}</Link></li>
+                <li key={row.id} className="text-sm">
+                  <Link className="font-medium text-plum-800" to={`/candidates/${row.id}`}>{row.name}</Link>
+                  <div className="mt-1"><PlannedFigure row={row} /></div>
+                </li>
             ))}
           </ul>
         </div>
@@ -61,22 +64,27 @@ export default function Matrix() {
           <table className="min-w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className="sticky-col border-b border-plum-100 px-4 py-3 text-left font-medium">Candidate</th>
+                <th className="sticky-col border-b border-plum-100 px-4 py-3 text-left font-medium">
+                  <div>Candidate</div>
+                  <div className="text-[11px] font-normal text-slate-400">Planned Classroom Attendance %</div>
+                </th>
                 {data.dates.map((column) => (
                   <th key={column.date} className={`border-b border-plum-100 px-2 py-3 text-center font-medium ${column.sunday ? "text-slate-400" : ""}`}>
                     <div>{column.label}</div>
                     <div className="text-[11px] font-normal text-slate-400">{column.weekday}</div>
                   </th>
                 ))}
-                <th className="border-b border-plum-100 px-3 py-3 text-right font-medium">Classroom %</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="sticky-col border-b border-plum-50 px-4 py-2">
+                  <td className="sticky-col border-b border-plum-50 px-4 py-2 align-top">
                     <Link className="font-medium text-plum-800" to={`/candidates/${row.id}`}>{row.name}</Link>
                     <div className="text-xs text-slate-400">{row.candidate_id}</div>
+                    <div className="mt-1 max-w-[260px] whitespace-normal text-left">
+                      <PlannedFigure row={row} />
+                    </div>
                   </td>
                   {data.dates.map((column) => {
                     const item = row.cells[column.date];
@@ -86,12 +94,6 @@ export default function Matrix() {
                       </td>
                     );
                   })}
-                  <td className="border-b border-plum-50 px-3 py-2 text-right">
-                    <div className="font-semibold">{percent(row.verified_percent)}</div>
-                    {row.days_to_threshold != null && (
-                      <div className="text-xs text-amber-800">{row.days_to_threshold} full {row.days_to_threshold === 1 ? "day" : "days"} to {data.low_attendance_threshold ?? 75}%</div>
-                    )}
-                  </td>
                 </tr>
               ))}
             </tbody>

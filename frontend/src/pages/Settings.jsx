@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { PlannedClassroomDaysField } from "../components/PlannedClassroomAttendance";
 
 const RESET_PHRASE = "RESET LOCAL ATTENDANCE";
 
@@ -102,6 +103,7 @@ function BatchSection({ onMessage, onError }) {
   const [active, setActive] = useState("");
   const [code, setCode] = useState("");
   const [start, setStart] = useState("");
+  const [pendingDelete, setPendingDelete] = useState("");
 
   function load() {
     api("/api/batches").then((payload) => {
@@ -113,6 +115,19 @@ function BatchSection({ onMessage, onError }) {
   useEffect(() => {
     load();
   }, []);
+
+  async function removeBatch(batchCode) {
+    onError("");
+    onMessage("");
+    try {
+      await api(`/api/batches/${encodeURIComponent(batchCode)}`, { method: "DELETE" });
+      setPendingDelete("");
+      onMessage(`${batchCode} was deleted. Its local candidates and attendance were removed.`);
+      load();
+    } catch (err) {
+      onError(err.message);
+    }
+  }
 
   async function activate(batchCode) {
     onError("");
@@ -155,13 +170,33 @@ function BatchSection({ onMessage, onError }) {
       <p className="mt-1 text-sm text-slate-500">Choose which batch the dashboard, candidates, and sync should show. Upload another master workbook to add a batch.</p>
       <ul className="mt-4 space-y-2">
         {batches.map((batch) => (
-          <li key={batch.batch_code} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-plum-50 px-3 py-2 text-sm">
-            <span>{batch.batch_code} · {batch.candidate_count} candidates{batch.batch_start_date ? ` · from ${batch.batch_start_date}` : ""}</span>
-            {batch.batch_code === active ? (
-              <span className="font-semibold text-plum-800">On screen</span>
-            ) : (
-              <button type="button" className="rounded-lg bg-plum-700 px-3 py-1.5 font-semibold text-white" onClick={() => activate(batch.batch_code)}>Show this batch</button>
-            )}
+          <li key={batch.batch_code} className="rounded-xl bg-plum-50 px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{batch.batch_code} · {batch.candidate_count} candidates{batch.batch_start_date ? ` · from ${batch.batch_start_date}` : ""}</span>
+              <span className="flex flex-wrap gap-2">
+                {batch.batch_code === active ? (
+                  <span className="font-semibold text-plum-800">On screen</span>
+                ) : (
+                  <button type="button" className="rounded-lg bg-plum-700 px-3 py-1.5 font-semibold text-white" onClick={() => activate(batch.batch_code)}>Show this batch</button>
+                )}
+                {pendingDelete === batch.batch_code ? (
+                  <>
+                    <button type="button" className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white" onClick={() => removeBatch(batch.batch_code)}>Delete {batch.batch_code}</button>
+                    <button type="button" className="rounded-lg border border-plum-100 bg-white px-3 py-1.5 font-semibold" onClick={() => setPendingDelete("")}>Cancel</button>
+                  </>
+                ) : (
+                  <button type="button" className="rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-red-800" onClick={() => setPendingDelete(batch.batch_code)}>Delete batch</button>
+                )}
+              </span>
+            </div>
+            <PlannedClassroomDaysField
+              batchCode={batch.batch_code}
+              value={batch.planned_classroom_days}
+              onSaved={(saved) => {
+                onMessage(`Saved planned classroom days for ${saved.batch_code}.`);
+                load();
+              }}
+            />
           </li>
         ))}
       </ul>

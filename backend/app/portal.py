@@ -31,9 +31,81 @@ from .portal_parse import (
     parse_candidate_punch_table,
     parse_detail_table,
     parse_summary_table,
+    pick_portal_row,
+    present_rows_from_report_api,
+    summaries_from_report_api,
 )
 
 logger = logging.getLogger("attendance.portal")
+
+REPORT_API = "https://kaushal.dord.gov.in/backendApi/r2/"
+
+_BATCH_SELECT_JS = """
+(code) => {
+  const want = String(code || "").replace(/\\s+/g, " ").trim().toLowerCase();
+  if (!want) return "";
+  let loose = "";
+  for (const select of document.querySelectorAll("select")) {
+    for (const option of Array.from(select.options || [])) {
+      const text = (option.textContent || "").replace(/\\s+/g, " ").trim().toLowerCase();
+      const value = String(option.value || "").trim();
+      if (!value || value === "0") continue;
+      if (text === want) return value;
+      if (!loose && text.includes(want)) loose = value;
+    }
+  }
+  return loose;
+}
+"""
+
+
+def _portal_labels(rows: list, field: str, limit: int = 8) -> str:
+    labels = []
+    for row in rows[:limit]:
+        if not isinstance(row, dict):
+            continue
+        text = str(row.get(field) or "").strip()
+        if not text:
+            text = " ".join(str(value) for value in row.values() if isinstance(value, str)).strip()
+        if text:
+            labels.append(text[:80])
+    extra = f" (+{len(rows) - limit} more)" if len(rows) > limit else ""
+    return (", ".join(labels) + extra) if labels else "nothing"
+
+
+def _row_has_code(row: dict, code: str) -> bool:
+    compact = re.sub(r"[^a-z0-9]+", "", code)
+    for value in row.values():
+        text = str(value or "").strip().casefold()
+        if text == code or re.sub(r"[^a-z0-9]+", "", text) == compact:
+            return True
+    return False
+
+# Same call the Candidate Attendance Report page makes, using the signed-in token.
+_FETCH_JSON_JS = """
+async ({ urls, limit }) => {
+  const token = sessionStorage.getItem("accessToken") || "";
+  const headers = token ? { Authorization: "Bearer " + token } : {};
+  const out = new Array(urls.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < urls.length) {
+      const index = cursor++;
+      try {
+        const response = await fetch(urls[index], { headers, credentials: "include" });
+        let data = null;
+        try { data = await response.json(); } catch (error) { data = { error: String(error) }; }
+        out[index] = { status: response.status, data };
+      } catch (error) {
+        out[index] = { status: 0, data: { error: String(error) } };
+      }
+    }
+  };
+  const width = Math.max(1, Math.min(limit || 8, urls.length));
+  await Promise.all(Array.from({ length: width }, () => worker()));
+  return out;
+}
+"""
 
 CATEGORY_COLUMNS = {
     "present": ("Present",),
@@ -456,24 +528,16 @@ class PortalClient:
                 self.manager.update(sync_id, status="running", message="Loading Attendance Report")
             else:
                 self._wait_for_manual_login()
-        if not self._on_candidate_details():
-            self._goto(PORTAL_CANDIDATE_DETAILS_URL)
+        if not self._on_attendance_report():
+            self._goto(PORTAL_REPORT_URL)
             self._wait_for_app()
-        if not self._on_candidate_details():
-            self._open_candidate_details_menu()
+        if not self._filters_visible() and not self._on_attendance_report():
+            self._open_report_menu()
             self._wait_for_app()
-        if not self._wait_for_candidate_form():
-            self._goto(PORTAL_CANDIDATE_DETAILS_URL)
-            self._wait_for_app()
-        if not self._wait_for_candidate_form():
-            self._shot("candidate-form-missing")
-            raise PortalError(
-                "The Candidate ID form was not found in Chromium. After login, open REPORT → CANDIDATE ATTENDANCE REPORT, then start sync again."
-            )
         self.manager.update(
             sync_id,
             progress_step="loading_report",
-            message="Candidate ID report ready — reading each candidate’s punch history",
+            message="Signed in. Reading the Candidate Attendance Report directly.",
         )
         return []
 
@@ -530,10 +594,171 @@ class PortalClient:
         table = self._read_table("candidate_punches")
         return bool(table and table["rows"])
 
+    def open_batch_report(self, batch: dict) -> list[str]:
+        """Open DDUGKY → Candidate Attendance Report and submit this batch's filters."""
+        self.batch = batch
+        code = batch.get("batch_code") or "batch"
+        self.manager.update(
+            self.sync_id,
+            progress_step="loading_report",
+            message=f"Opening Candidate Attendance Report for {code}",
+        )
+        if not self._on_attendance_report():
+            self._goto(PORTAL_REPORT_URL)
+            self._wait_for_app()
+        if not self._filters_visible():
+            self._open_report_menu()
+            self._wait_for_app()
+        try:
+            self._apply_filters()
+            self._click_submit()
+            self._wait_for_table("summary", timeout=25)
+        except PortalError as exc:
+            self.manager.update(
+                self.sync_id,
+                message=(
+                    "On Candidate Attendance Report, choose State, PIA, Sanction Order, "
+                    f"Training Center, and Batch {code}, then click Submit."
+                ),
+            )
+            logger.info("Report filters were not submitted automatically: %s", exc)
+            self._wait_for_submitted_table()
+        if not self._summary_ready():
+            self._wait_for_submitted_table()
+        return self._verify_batch_banner()
+
     def discover_dates(self) -> tuple[list[dict], list[str]]:
-        """Legacy batch summary path (kept for reference / emergency fallback)."""
+        """Read the date table on Candidate Attendance Report."""
         self.manager.update(self.sync_id, progress_step="discovering_dates", message="Discovering Dates")
         return self._collect("summary")
+
+    def read_report_dates(self, batch: dict) -> tuple[list[dict], str]:
+        """Read every date for this batch in one request. Returns summaries and the portal batch id."""
+        self.batch = batch
+        code = batch.get("batch_code") or "batch"
+        self.manager.update(
+            self.sync_id,
+            progress_step="discovering_dates",
+            message=f"Reading dates for {code}",
+        )
+        portal_batch_id = self._batch_id_on_page(batch.get("batch_code"))
+        if not portal_batch_id:
+            try:
+                portal_batch_id = self._resolve_portal_batch_id(batch)
+            except PortalError as exc:
+                logger.info("Report lookup by name failed: %s", exc)
+                self.open_batch_report(batch)
+                portal_batch_id = self._batch_id_on_page(batch.get("batch_code"))
+                if not portal_batch_id:
+                    raise PortalError(f"{exc} The batch was not selected on the report page.") from exc
+        rows = self._report_get("getBatchList", {"batch_id": portal_batch_id})
+        summaries, warnings = summaries_from_report_api(rows)
+        for warning in warnings:
+            logger.info("Report date row: %s", warning)
+        if not summaries:
+            raise PortalError(f"Kaushal returned no attendance dates for batch {batch.get('batch_code')}.")
+        return summaries, portal_batch_id
+
+    def read_present_rows(self, portal_batch_id: str, summaries: list[dict]) -> dict[str, list[dict]]:
+        """Fetch present-candidate lists for many dates at once."""
+        needed = [row for row in summaries if (row.get("present") or 0) > 0]
+        if not needed:
+            return {}
+        self.manager.update(
+            self.sync_id,
+            progress_step="extracting_records",
+            message=f"Reading present lists for {len(needed)} dates",
+        )
+        from urllib.parse import urlencode
+
+        urls = []
+        for row in needed:
+            query = urlencode({"batch_id": portal_batch_id, "log_date": row.get("log_date") or row["date"]})
+            urls.append(f"{REPORT_API}getPresentCandidates?{query}")
+        payloads = self._report_get_many(urls)
+        found: dict[str, list[dict]] = {}
+        for row, payload in zip(needed, payloads):
+            wrapped = self._unwrap_report(payload)
+            found[row["date"]] = present_rows_from_report_api(wrapped, row["date"])
+        return found
+
+    def _resolve_portal_batch_id(self, batch: dict) -> str:
+        state = pick_portal_row(self._report_get("getAttendanceStateList"), batch.get("state"), "stateName", "stateCode")
+        if state is None:
+            raise PortalError(f"Could not match state '{batch.get('state')}' on the Candidate Attendance Report.")
+        pias = self._report_get("getAttendancePIAList", {"stateCode": state.get("stateCode")})
+        pia = pick_portal_row(pias, batch.get("pia"), "pia_name", "prn")
+        if pia is None:
+            raise PortalError(f"Could not match PIA '{batch.get('pia')}' for {batch.get('state')}.")
+        orders = self._report_get(
+            "getSanctionOrder",
+            {"stateCode": state.get("stateCode"), "prn": pia.get("prn")},
+        )
+        order = pick_portal_row(orders, batch.get("sanction_order"), "sanction_order_id")
+        if order is None:
+            raise PortalError(f"Could not match sanction order '{batch.get('sanction_order')}'.")
+        centers = self._report_get("getTrainingCenter", {"sanctionOrder": order.get("sanction_order_id")})
+        center = pick_portal_row(centers, batch.get("training_center"), "trainingCenterName", "id")
+        if center is None:
+            shown = _portal_labels(centers, "trainingCenterName")
+            raise PortalError(f"Could not match training centre '{batch.get('training_center')}'. Portal listed: {shown}.")
+        portal_batches = self._report_get("getBatch", {"id": center.get("id")})
+        code = (batch.get("batch_code") or "").strip().casefold()
+        match = next((row for row in portal_batches if _row_has_code(row, code)), None)
+        if match is None or match.get("batch_id") in (None, ""):
+            raise PortalError(f"Batch {batch.get('batch_code')} was not in the training centre list on Kaushal.")
+        return str(match["batch_id"])
+
+    def _batch_id_on_page(self, batch_code: str | None) -> str:
+        if not self.alive() or not batch_code:
+            return ""
+        try:
+            value = self.page.evaluate(_BATCH_SELECT_JS, batch_code)
+        except Exception:
+            return ""
+        text = str(value or "").strip()
+        if text in {"", "0", "null", "undefined"}:
+            return ""
+        return text
+
+    def _report_get(self, path: str, params: Optional[dict] = None) -> list:
+        from urllib.parse import urlencode
+
+        query = f"?{urlencode({key: value for key, value in (params or {}).items() if value not in (None, '')})}" if params else ""
+        payload = self._report_get_many([f"{REPORT_API}{path}{query}"])[0]
+        return self._unwrap_report(payload)
+
+    def _report_get_many(self, urls: list[str]) -> list:
+        if not self.alive():
+            raise PortalError("Chrome is not open. Start the sync again and leave the Kaushal window open.")
+        try:
+            payloads = self.page.evaluate(_FETCH_JSON_JS, {"urls": urls, "limit": 8})
+        except Exception as exc:
+            raise PortalError(f"Could not read the Kaushal report. {exc}") from exc
+        if not isinstance(payloads, list) or len(payloads) != len(urls):
+            raise PortalError("Kaushal returned an incomplete report response.")
+        return payloads
+
+    def _unwrap_report(self, payload: object) -> list:
+        if not isinstance(payload, dict):
+            raise PortalError("Kaushal returned an unexpected report response.")
+        status = payload.get("status")
+        data = payload.get("data")
+        if status in (401, 403):
+            raise PortalError("Kaushal session expired. Sign in again in Chrome, then sync.")
+        if not isinstance(data, dict):
+            raise PortalError("Kaushal report response was not readable.")
+        wrapped = data.get("wrappedList")
+        code = data.get("responseCode")
+        if code not in (200, "200", None) and not isinstance(wrapped, list):
+            message = data.get("responseDesc") or data.get("errorMsg") or data.get("error") or f"response {code}"
+            raise PortalError(f"Kaushal report request failed: {message}")
+        if isinstance(wrapped, list):
+            return wrapped
+        if code in (200, "200"):
+            return []
+        message = data.get("responseDesc") or data.get("errorMsg") or data.get("error") or "no date list"
+        raise PortalError(f"Kaushal report request failed: {message}")
 
     def extract_date(self, summary: dict) -> tuple[list[dict], set[str], set[str], list[str]]:
         """Legacy per-date Present/Half/Absent drill-down (unused by the fast sync)."""

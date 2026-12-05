@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import { PlannedClassroomDaysField } from "../components/PlannedClassroomAttendance";
 
 const EMPTY = {
   batch_code: "",
@@ -20,6 +21,7 @@ export default function CentreDetail() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [account, setAccount] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState("");
 
   function load() {
     api(`/api/centres/${id}`).then(setPayload).catch((err) => setError(err.message));
@@ -58,6 +60,18 @@ export default function CentreDetail() {
     try {
       const result = await api("/api/candidates/import", { method: "POST", body });
       setMessage(`${result.total_candidates} candidates are stored for ${batchCode}.`);
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function removeBatch(batchCode) {
+    setError("");
+    try {
+      await api(`/api/batches/${encodeURIComponent(batchCode)}`, { method: "DELETE" });
+      setPendingDelete("");
+      setMessage(`${batchCode} was deleted. Its local candidates and attendance were removed. The Kaushal portal is unchanged.`);
       load();
     } catch (err) {
       setError(err.message);
@@ -131,13 +145,32 @@ export default function CentreDetail() {
             <p className="text-sm text-slate-500">{batch.job_role || "Trade not set"}{batch.batch_start_date ? ` · from ${batch.batch_start_date}` : ""}</p>
             <p className="mt-2 text-sm">{batch.candidate_count} candidates</p>
             <p className="text-sm text-slate-500">{batch.training_start}–{batch.training_end}</p>
+            <PlannedClassroomDaysField
+              batchCode={batch.batch_code}
+              value={batch.planned_classroom_days}
+              onSaved={(saved) => {
+                setMessage(`Saved planned classroom days for ${saved.batch_code}.`);
+                load();
+              }}
+            />
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className="rounded-xl border border-plum-100 px-3 py-2 text-sm font-semibold" onClick={async () => { await api("/api/batches/activate", { method: "POST", body: JSON.stringify({ batch_code: batch.batch_code }) }); navigate("/candidates"); }}>View candidates</button>
               <button type="button" className="rounded-xl border border-plum-100 px-3 py-2 text-sm font-semibold" onClick={async () => { await api("/api/batches/activate", { method: "POST", body: JSON.stringify({ batch_code: batch.batch_code }) }); navigate("/matrix"); }}>View attendance</button>
               {payload.role !== "centre" && (
                 <button type="button" className="rounded-xl bg-plum-700 px-3 py-2 text-sm font-semibold text-white" onClick={() => syncBatch(batch.batch_code)}>Sync Attendance</button>
               )}
+              {pendingDelete === batch.batch_code ? (
+                <>
+                  <button type="button" className="rounded-xl bg-red-700 px-3 py-2 text-sm font-semibold text-white" onClick={() => removeBatch(batch.batch_code)}>Delete {batch.batch_code}</button>
+                  <button type="button" className="rounded-xl border border-plum-100 px-3 py-2 text-sm font-semibold" onClick={() => setPendingDelete("")}>Cancel</button>
+                </>
+              ) : (
+                <button type="button" className="rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-800" onClick={() => setPendingDelete(batch.batch_code)}>Delete batch</button>
+              )}
             </div>
+            {pendingDelete === batch.batch_code && (
+              <p className="mt-2 text-sm text-red-800">This removes the batch, its candidates, and their local attendance. The Kaushal portal stays.</p>
+            )}
             <label className="mt-3 block text-sm text-slate-600">
               Upload candidate workbook
               <input className="mt-1 block text-sm" type="file" accept=".xlsx" onChange={(event) => upload(batch.batch_code, event)} />

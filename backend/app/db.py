@@ -9,8 +9,13 @@ import threading
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from .calculator import now_iso, validate_rules
+from .calculator import now_iso, parse_planned_classroom_days, validate_rules
 from .config import DEFAULT_BATCH, DEFAULT_RULES, DATA_DIR, db_path
+
+# Initial classroom plan for this registration number only. Not a global default.
+ONGOLE_BATCH_CODE = "BT26D023667"
+ONGOLE_PLANNED_CLASSROOM_DAYS = 64
+PLANNED_DAYS_SEED_KEY = "planned_classroom_days_seed_v1"
 
 _write_lock = threading.Lock()
 
@@ -200,6 +205,7 @@ def migrate_centres(conn: sqlite3.Connection) -> None:
         "lunch_start": "TEXT",
         "lunch_end": "TEXT",
         "status": "TEXT DEFAULT 'active'",
+        "planned_classroom_days": "INTEGER",
     }
     for name, definition in additions.items():
         if name not in columns:
@@ -246,6 +252,7 @@ def ensure_defaults(conn: sqlite3.Connection) -> None:
         set_json(conn, "batch", centre)
     if get_json(conn, "rules") is None:
         set_json(conn, "rules", validate_rules(DEFAULT_RULES))
+    ensure_planned_classroom_days(conn)
 
 
 @contextmanager
@@ -336,7 +343,63 @@ def upsert_batch(conn: sqlite3.Connection, batch: dict) -> int:
         ),
     )
     row = conn.execute("SELECT id FROM batches WHERE batch_code = ?", (batch.get("batch_code"),)).fetchone()
+    ensure_planned_classroom_days(conn)
     return int(row["id"])
+
+
+def _planned_seed_state(conn: sqlite3.Connection) -> dict:
+    stored = get_json(conn, PLANNED_DAYS_SEED_KEY)
+    return stored if isinstance(stored, dict) else {}
+
+
+def mark_planned_classroom_days_seeded(conn: sqlite3.Connection, batch_code: str) -> None:
+    """Remember that this batch's classroom total must not be seeded again."""
+    state = _planned_seed_state(conn)
+    state[batch_code] = True
+    set_json(conn, PLANNED_DAYS_SEED_KEY, state)
+
+
+def ensure_planned_classroom_days(conn: sqlite3.Connection) -> None:
+    """Set 64 on BT26D023667 once. A later saved edit, including a blank, stays put.
+
+    The match is the batch registration number. Centre name and job role are ignored.
+    Other batches are left blank. Restarting does not fill the value back in.
+    """
+    state = _planned_seed_state(conn)
+    if state.get(ONGOLE_BATCH_CODE):
+        return
+    row = conn.execute(
+        "SELECT id, planned_classroom_days FROM batches WHERE batch_code = ?",
+        (ONGOLE_BATCH_CODE,),
+    ).fetchone()
+    if row is None:
+        return
+    if row["planned_classroom_days"] is None:
+        conn.execute(
+            """
+            UPDATE batches
+            SET planned_classroom_days = ?
+            WHERE batch_code = ? AND planned_classroom_days IS NULL
+            """,
+            (ONGOLE_PLANNED_CLASSROOM_DAYS, ONGOLE_BATCH_CODE),
+        )
+    mark_planned_classroom_days_seeded(conn, ONGOLE_BATCH_CODE)
+
+
+def set_planned_classroom_days(conn: sqlite3.Connection, batch_code: str, value: object) -> dict:
+    """Save one batch's planned classroom days. Blank clears it. Other batches are untouched."""
+    code = (batch_code or "").strip()
+    row = conn.execute("SELECT id FROM batches WHERE batch_code = ?", (code,)).fetchone()
+    if row is None:
+        raise ValueError(f"Batch {code} was not found.")
+    planned = parse_planned_classroom_days(value)
+    conn.execute(
+        "UPDATE batches SET planned_classroom_days = ?, updated_at = ? WHERE batch_code = ?",
+        (planned, now_iso(), code),
+    )
+    if code == ONGOLE_BATCH_CODE:
+        mark_planned_classroom_days_seeded(conn, code)
+    return {"batch_code": code, "planned_classroom_days": planned}
 
 
 def mark_interrupted_syncs() -> None:

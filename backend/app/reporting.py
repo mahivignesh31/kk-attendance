@@ -15,6 +15,7 @@ from .calculator import (
     calculate_attendance,
     enrollment_window,
     format_minutes,
+    planned_classroom_result,
     EXCLUDED_TRAINING_DAYS,
     hours_decimal,
     now_iso,
@@ -70,6 +71,7 @@ def _batch_from_row(row) -> dict:
         "batch_code": row["batch_code"] or "",
         "batch_start_date": row["batch_start_date"] or "",
         "expected_end_date": row["expected_end_date"] or "",
+        "planned_classroom_days": _stored_planned_days(row),
     }
 
 
@@ -102,6 +104,7 @@ def _centre_batch(conn: sqlite3.Connection):
             "batch_code": "",
             "batch_start_date": "",
             "expected_end_date": "",
+            "planned_classroom_days": None,
         }
     return _batch_from_row(row)
 
@@ -144,6 +147,8 @@ def load_context(conn: sqlite3.Connection) -> dict:
         candidates = [dict(row) for row in conn.execute("SELECT * FROM candidates ORDER BY sr_no, name, id")]
         dates = [dict(row) for row in conn.execute("SELECT * FROM attendance_dates ORDER BY attendance_date")]
         records = [dict(row) for row in conn.execute("SELECT * FROM attendance_records")]
+    planned_days = _planned_days_for_code(conn, batch.get("batch_code"))
+    batch["planned_classroom_days"] = planned_days
     return {
         "batch": batch,
         "rules": rules,
@@ -152,6 +157,71 @@ def load_context(conn: sqlite3.Connection) -> dict:
         "records": records,
         "today": today_ist(),
         "batch_start": parse_date(batch.get("batch_start_date")),
+        "planned_classroom_days": planned_days,
+    }
+
+
+def _stored_planned_days(row) -> int | None:
+    try:
+        value = row["planned_classroom_days"]
+    except (KeyError, IndexError):
+        return None
+    if value is None:
+        return None
+    return int(value)
+
+
+def _planned_days_for_code(conn: sqlite3.Connection, batch_code: str | None) -> int | None:
+    """Saved classroom plan for this registration number. Other batches are not used."""
+    code = batch_code or ""
+    if not code:
+        return None
+    row = conn.execute(
+        "SELECT planned_classroom_days FROM batches WHERE batch_code = ?",
+        (code,),
+    ).fetchone()
+    if row is None:
+        return None
+    return _stored_planned_days(row)
+
+
+def _records_by_candidate(records: list[dict]) -> dict[int, list[dict]]:
+    grouped: dict[int, list[dict]] = {}
+    for record in records:
+        try:
+            key = int(record["candidate_pk"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        grouped.setdefault(key, []).append(record)
+    return grouped
+
+
+def _planned_metrics(context: dict, candidate: dict, records: list[dict], report_date: date) -> dict:
+    enrollment, removal = enrollment_window(candidate, context.get("batch_start"))
+    threshold = float(context["rules"].get("low_attendance_threshold", 75))
+    return planned_classroom_result(
+        records,
+        report_date=report_date,
+        planned_days=context.get("planned_classroom_days"),
+        enrollment=enrollment,
+        removal=removal,
+        batch_end=_batch_end(context),
+        target_percent=threshold,
+    )
+
+
+def planned_columns(metrics: dict | None) -> dict:
+    """Export columns for the planned metric. A missing total is not written as 0%."""
+    from .calculator import PLANNED_DAYS_NOT_SET
+
+    if not metrics or metrics.get("planned_classroom_days") in (None, ""):
+        return {
+            "Planned Classroom Attendance %": PLANNED_DAYS_NOT_SET,
+            "Planned classroom day counts": "",
+        }
+    return {
+        "Planned Classroom Attendance %": metrics.get("planned_classroom_percent"),
+        "Planned classroom day counts": metrics.get("planned_classroom_summary") or "",
     }
 
 
@@ -214,6 +284,8 @@ def _total_days(context: dict) -> list[date]:
 def candidate_stats(context: dict) -> list[dict]:
     days = _total_days(context) if context["records"] or context["dates"] else []
     indexed = _scored_index(context)
+    grouped = _records_by_candidate(context["records"])
+    report_date = context.get("report_date") or context["today"]
     rows = []
     for candidate in context["candidates"]:
         enrollment, removal = enrollment_window(candidate, context["batch_start"])
@@ -231,6 +303,7 @@ def candidate_stats(context: dict) -> list[dict]:
             removal=removal,
             batch_end=_batch_end(context),
         )
+        planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), report_date)
         rows.append(
             {
                 "id": candidate["id"],
@@ -245,6 +318,7 @@ def candidate_stats(context: dict) -> list[dict]:
                 "enrollment_date": enrollment.isoformat() if enrollment else None,
                 "removal_date": removal.isoformat() if removal else None,
                 **totals.as_dict(),
+                **planned,
             }
         )
     return rows
@@ -252,13 +326,14 @@ def candidate_stats(context: dict) -> list[dict]:
 
 def dashboard(conn: sqlite3.Connection, selected: str | None = None) -> dict:
     context = load_context(conn)
-    stats = candidate_stats(context)
     days = _portal_days(context["dates"])
     date_rows = {row["attendance_date"]: row for row in context["dates"]}
     selected_day = parse_date(selected) if selected else None
     if selected_day is None:
         elapsed = [day for day in days if day <= context["today"]]
         selected_day = elapsed[-1] if elapsed else (days[-1] if days else None)
+    context["report_date"] = selected_day or context["today"]
+    stats = candidate_stats(context)
     selected_iso = selected_day.isoformat() if selected_day else None
     selected_row = date_rows.get(selected_iso) if selected_iso else None
     indexed = _scored_index(context)
@@ -337,6 +412,21 @@ def dashboard(conn: sqlite3.Connection, selected: str | None = None) -> dict:
         "monthly": _monthly_series(context, indexed),
         "distribution": _distribution(stats),
         "below_threshold": below,
+        "planned_report_date": context["report_date"].isoformat(),
+        "planned_attendance": [
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "candidate_id": row["candidate_id"],
+                "planned_classroom_days": row["planned_classroom_days"],
+                "credited_classroom_days": row["credited_classroom_days"],
+                "planned_classroom_percent": row["planned_classroom_percent"],
+                "planned_classroom_summary": row["planned_classroom_summary"],
+                "planned_days_to_threshold": row.get("planned_days_to_threshold"),
+                "planned_threshold": row.get("planned_threshold"),
+            }
+            for row in stats
+        ],
         "open_issues": open_issues,
         "generated_at": now_iso(),
     }
@@ -463,6 +553,8 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
             continue
         days.append((day, by_date.get(day.isoformat()) or {}))
     indexed = _scored_index(context)
+    if end:
+        context["report_date"] = end
     stats = {row["id"]: row for row in candidate_stats(context)}
     matrix_rows = []
     for candidate in context["candidates"]:
@@ -491,6 +583,12 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
                 "half_days": summary["half_days"],
                 "absent_days": summary["absent_days"],
                 "days_to_threshold": summary["days_to_threshold"],
+                "planned_classroom_days": summary.get("planned_classroom_days"),
+                "credited_classroom_days": summary.get("credited_classroom_days"),
+                "planned_classroom_percent": summary.get("planned_classroom_percent"),
+                "planned_classroom_summary": summary.get("planned_classroom_summary"),
+                "planned_days_to_threshold": summary.get("planned_days_to_threshold"),
+                "planned_threshold": summary.get("planned_threshold"),
                 "cells": cells,
             }
         )
@@ -906,15 +1004,18 @@ def daily_export_rows(conn: sqlite3.Connection, attendance_date: str) -> list[di
     day = parse_date(attendance_date)
     if day is None:
         raise ValueError("Choose a valid attendance date.")
+    context["report_date"] = day
     indexed = _scored_index(context)
     stats = {row["id"]: row for row in candidate_stats(context)}
+    grouped = _records_by_candidate(context["records"])
     rows = []
     for candidate in context["candidates"]:
         enrollment, removal = enrollment_window(candidate, context["batch_start"])
         record = indexed.get((int(candidate["id"]), day))
         cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal)
         summary = stats[candidate["id"]]
-        rows.append(_export_line(candidate, day, record, cell, summary))
+        planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), day)
+        rows.append(_export_line(candidate, day, record, cell, summary, planned))
     return rows
 
 
@@ -924,6 +1025,7 @@ def monthly_export_rows(conn: sqlite3.Connection, month: str) -> list[dict]:
     context = load_context(conn)
     indexed = _scored_index(context)
     stats = {row["id"]: row for row in candidate_stats(context)}
+    grouped = _records_by_candidate(context["records"])
     rows = []
     for row in context["dates"]:
         day = parse_date(row["attendance_date"])
@@ -933,7 +1035,8 @@ def monthly_export_rows(conn: sqlite3.Connection, month: str) -> list[dict]:
             enrollment, removal = enrollment_window(candidate, context["batch_start"])
             record = indexed.get((int(candidate["id"]), day))
             cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal)
-            rows.append(_export_line(candidate, day, record, cell, stats[candidate["id"]]))
+            planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), day)
+            rows.append(_export_line(candidate, day, record, cell, stats[candidate["id"]], planned))
     return rows
 
 
@@ -960,10 +1063,12 @@ def candidate_export_sheets(conn: sqlite3.Connection) -> list[tuple[str, list[di
                 "Not Yet Verified": row["unverified_days"],
                 "Qualifying Hours": row["qualifying_hours"] if row["qualifying_hours"] is not None else "",
                 "Attendance %": row["verified_percent"] if row["verified_percent"] is not None else "",
+                **planned_columns(row),
             }
         )
     detail = []
     indexed = _scored_index(context)
+    grouped = _records_by_candidate(context["records"])
     for candidate in context["candidates"]:
         enrollment, removal = enrollment_window(candidate, context["batch_start"])
         stat = next(item for item in stats if item["id"] == candidate["id"])
@@ -973,7 +1078,8 @@ def candidate_export_sheets(conn: sqlite3.Connection) -> list[tuple[str, list[di
                 continue
             record = indexed.get((int(candidate["id"]), day))
             cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal)
-            detail.append(_export_line(candidate, day, record, cell, stat))
+            planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), day)
+            detail.append(_export_line(candidate, day, record, cell, stat, planned))
     return [("Candidate Summary", summary), ("Daily Detail", detail)]
 
 
@@ -989,6 +1095,7 @@ def matrix_export_rows(conn: sqlite3.Connection) -> list[dict]:
             status = item["cells"][column["date"]]["status"]
             line[column["label"] + " " + column["date"][2:]] = STATUS_LABELS.get(status, status)
         line["Attendance %"] = item["verified_percent"] if item["verified_percent"] is not None else ""
+        line.update(planned_columns(item))
         rows.append(line)
     return rows
 
@@ -1011,12 +1118,20 @@ def low_attendance_rows(conn: sqlite3.Connection) -> list[dict]:
                 "Full days to reach threshold": item["days_to_threshold"] if item["days_to_threshold"] is not None else "",
                 "Qualifying Hours": item["qualifying_hours"] if item["qualifying_hours"] is not None else "",
                 "Threshold %": threshold,
+                **planned_columns(item),
             }
         )
     return rows
 
 
-def _export_line(candidate: dict, day: date, record: dict | None, cell: dict, summary: dict) -> dict:
+def _export_line(
+    candidate: dict,
+    day: date,
+    record: dict | None,
+    cell: dict,
+    summary: dict,
+    planned: dict | None = None,
+) -> dict:
     return {
         "KP Id": candidate["candidate_id"],
         "Candidate Name": candidate["name"],
@@ -1029,4 +1144,5 @@ def _export_line(candidate: dict, day: date, record: dict | None, cell: dict, su
         "Official Portal Status": OFFICIAL_LABELS.get((record or {}).get("official_status"), "") if record else "",
         "Calculated Status": STATUS_LABELS.get(cell["status"], cell["status"]),
         "Attendance %": summary["verified_percent"] if summary["verified_percent"] is not None else "",
+        **planned_columns(planned if planned is not None else summary),
     }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
+import { PlannedFigure } from "../components/PlannedClassroomAttendance";
 import { hours, longDate, percent } from "../utils";
 import StatusMark from "../components/StatusMark";
 import CellDialog from "../components/CellDialog";
@@ -28,14 +29,20 @@ export default function CandidateProfile() {
             <h1 className="text-2xl font-semibold">{person.name}</h1>
             <p className="mt-1 text-sm text-slate-500">{person.candidate_status || "Status unknown"} · Batch {person.batch_registration_number || "—"}</p>
           </div>
-          <div className="text-right">
-            <div className="text-3xl font-semibold text-plum-800">{percent(person.verified_percent)}</div>
-            <div className="text-xs text-slate-500">Classroom attendance %</div>
-            {person.days_to_threshold != null && (
-              <div className="mt-1 max-w-xs text-sm font-medium text-amber-800">
-                Attend {person.days_to_threshold} more full {person.days_to_threshold === 1 ? "day" : "days"} to reach {data.low_attendance_threshold ?? 75}%.
-              </div>
-            )}
+          <div className="flex flex-wrap justify-end gap-6 text-right">
+            <div>
+              <div className="text-3xl font-semibold text-plum-800">{percent(person.verified_percent)}</div>
+              <div className="text-xs text-slate-500">Classroom attendance %</div>
+              {person.days_to_threshold != null && (
+                <div className="mt-1 max-w-xs text-sm font-medium text-amber-800">
+                  Attend {person.days_to_threshold} more full {person.days_to_threshold === 1 ? "day" : "days"} to reach {data.low_attendance_threshold ?? 75}%.
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Planned Classroom Attendance %</div>
+              <div className="mt-1"><PlannedFigure row={person} /></div>
+            </div>
           </div>
         </div>
         <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

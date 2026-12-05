@@ -295,3 +295,144 @@ def _find_candidate_punch_header_row(matrix: list[list[object]]) -> Optional[int
             best_index = index
             best_score = score
     return best_index
+
+
+def _portal_norm(value: object) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", clean_text(value).casefold()).strip()
+
+
+def _portal_compact(value: object) -> str:
+    return re.sub(r"[^a-z0-9]+", "", clean_text(value).casefold())
+
+
+def _portal_hay(row: dict, fields: tuple[str, ...]) -> str:
+    if fields:
+        named = " ".join(str(row.get(field) or "") for field in fields)
+        if clean_text(named):
+            return named
+    parts = []
+    for value in row.values():
+        if isinstance(value, str):
+            parts.append(value)
+    return " ".join(parts)
+
+
+def pick_portal_row(rows: list[dict], wanted: object, *fields: str) -> Optional[dict]:
+    """Pick the one portal dropdown row that matches a stored filter value.
+
+    Punctuation is ignored, so KKERDS-ONGOLE matches K.K.E.R.D.S Ongole.
+    A tie returns None so the caller can stop instead of guessing a batch.
+    """
+    target = _portal_norm(wanted)
+    compact_target = _portal_compact(wanted)
+    if not target or not rows:
+        return None
+    target_tokens = target.split()
+    scored: list[tuple[int, dict]] = []
+    for row in rows:
+        hay = _portal_norm(_portal_hay(row, fields))
+        if not hay:
+            continue
+        compact_hay = _portal_compact(hay)
+        if hay == target or (compact_target and compact_hay == compact_target):
+            score = 200
+        elif target in hay or hay in target or (compact_target and compact_target in compact_hay):
+            score = 150
+        elif all(token in set(hay.split()) for token in target_tokens):
+            score = 100
+        else:
+            continue
+        scored.append((score, row))
+    if not scored:
+        return None
+    best = max(score for score, _row in scored)
+    winners = [row for score, row in scored if score == best]
+    if len(winners) == 1:
+        return winners[0]
+    prefixed = []
+    for row in winners:
+        hay = _portal_norm(_portal_hay(row, fields))
+        if hay.startswith(target) or _portal_compact(hay).startswith(_portal_compact(wanted)):
+            prefixed.append((len(hay), row))
+    if len(prefixed) == 1:
+        return prefixed[0][1]
+    if prefixed:
+        prefixed.sort(key=lambda item: item[0])
+        if prefixed[0][0] < prefixed[1][0]:
+            return prefixed[0][1]
+    return None
+
+
+def summaries_from_report_api(rows: list[dict]) -> tuple[list[dict], list[str]]:
+    """Map getBatchList rows onto the date summary the sync already stores."""
+    warnings: list[str] = []
+    parsed: list[dict] = []
+    seen: set[str] = set()
+    for row in rows:
+        day = parse_date(row.get("log_date"))
+        if day is None:
+            warnings.append(f"Skipped a report row with an unreadable date: {row.get('log_date') or 'blank'}.")
+            continue
+        iso = day.isoformat()
+        if iso in seen:
+            warnings.append(f"Duplicate report row for {iso} was ignored.")
+            continue
+        seen.add(iso)
+        flag = clean_text(row.get("is_log_fill")).upper()
+        if flag == "Y":
+            logbook = "Completed"
+        elif flag == "N":
+            logbook = "Not Completed"
+        else:
+            logbook = clean_text(row.get("is_log_fill")) or None
+        parsed.append(
+            {
+                "date": iso,
+                "portal_date": clean_text(row.get("log_date")) or iso,
+                "log_date": clean_text(row.get("log_date")) or iso,
+                "portal_batch_id": row.get("batch_id"),
+                "sr_no": None,
+                "enrolled": parse_count(row.get("candidate_enrolled")),
+                "present": parse_count(row.get("present_no")),
+                "half_day": parse_count(row.get("half_day")),
+                "absent": parse_count(row.get("absent_no")),
+                "rf": parse_count(row.get("rf_attendance")),
+                "ojt": parse_count(row.get("total_candiddate_ojt")),
+                "logbook": logbook,
+            }
+        )
+    return parsed, warnings
+
+
+def present_rows_from_report_api(rows: list[dict], day_iso: str) -> list[dict]:
+    """Map getPresentCandidates rows onto reconcile detail rows."""
+
+    def first(row: dict, *keys: str) -> str:
+        for key in keys:
+            text = clean_text(row.get(key))
+            if text:
+                return text
+        return ""
+
+    details = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        details.append(
+            {
+                "category": "present",
+                "candidate_id": first(row, "org_emp_code", "candidate_id", "kp_id"),
+                "name": first(row, "candidate_name", "name"),
+                "attendance_id": first(row, "emp_id", "attendance_id") or None,
+                "device_type": first(row, "device_type") or None,
+                "attendance_date": day_iso,
+                "portal_attendance_date": day_iso,
+                "in_time": first(row, "IN_TIME", "in_time") or None,
+                "out_time": first(row, "OUT_TIME", "out_time") or None,
+                "in_invalid": False,
+                "out_invalid": False,
+                "in_device_id": first(row, "in_device_id", "IN_DEVICE_ID") or None,
+                "out_device_id": first(row, "OUT_DEVICE_ID", "out_device_id") or None,
+            }
+        )
+    return details

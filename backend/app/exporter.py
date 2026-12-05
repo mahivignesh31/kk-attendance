@@ -75,7 +75,9 @@ def style_worksheet(worksheet: Worksheet, color_status: bool = False) -> None:
                 cell.number_format = "YYYY-MM-DD"
             if header in {"In Time", "Out Time"} and cell.value:
                 cell.number_format = "HH:MM:SS"
-            if header in {"Attendance %", "Verified Attendance %", "Coverage %", "Qualifying Hours"} and isinstance(cell.value, (int, float)):
+            if header == "Planned Classroom Attendance %" and isinstance(cell.value, (int, float)):
+                cell.number_format = "0.00"
+            elif header in {"Attendance %", "Verified Attendance %", "Coverage %", "Qualifying Hours"} and isinstance(cell.value, (int, float)):
                 cell.number_format = "0.0"
             if color_status and header not in {"Candidate Name", "Candidate Id"} and cell.value in STATUS_FILLS:
                 cell.fill = PatternFill("solid", fgColor=STATUS_FILLS[str(cell.value)])

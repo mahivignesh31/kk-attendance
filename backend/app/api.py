@@ -6,13 +6,14 @@ import secrets
 import sqlite3
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .auth import actor, bind_user, hash_password, public_account
-from .calculator import now_iso, validate_rules
+from .calculator import now_iso, parse_planned_classroom_days, validate_rules
 from .config import (
     DEFAULT_BATCH,
     PORTAL_REPORT_URL,
@@ -20,7 +21,7 @@ from .config import (
     cloud_portal_sync_blocked,
     remote_display_enabled,
 )
-from .db import get_json, read_conn, set_json, transaction, upsert_batch
+from .db import get_json, read_conn, set_json, set_planned_classroom_days, transaction, upsert_batch
 from .exporter import workbook_response
 from .importer import import_workbook
 from .reporting import (
@@ -677,6 +678,31 @@ class BatchActivate(BaseModel):
     batch_code: str
 
 
+class PlannedClassroomDaysBody(BaseModel):
+    planned_classroom_days: Any = None
+
+
+@router.put("/batches/{batch_code}/planned-classroom-days")
+def update_planned_classroom_days(batch_code: str, body: PlannedClassroomDaysBody):
+    """Save the manual classroom-day total for one batch. Blank clears it."""
+    try:
+        planned = parse_planned_classroom_days(body.planned_classroom_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    code = batch_code.strip()
+    with transaction() as conn:
+        row = conn.execute("SELECT centre_id FROM batches WHERE batch_code = ?", (code,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Batch was not found.")
+        user = _user()
+        if user.get("role") == "centre" and row["centre_id"] != user.get("centre_id"):
+            raise HTTPException(status_code=404, detail="Batch was not found.")
+        try:
+            return set_planned_classroom_days(conn, code, planned)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 class CentreActivate(BaseModel):
     centre_id: int
 
@@ -788,6 +814,88 @@ def activate_batch(body: BatchActivate):
         if row["centre_id"] is not None:
             set_json(conn, "active_centre_id", int(row["centre_id"]))
     return {"batch": current}
+
+
+@router.delete("/batches/{batch_code}")
+def delete_batch(batch_code: str):
+    """Remove one batch and its local candidates and attendance. The portal is unchanged."""
+    code = batch_code.strip()
+    with transaction() as conn:
+        row = conn.execute("SELECT * FROM batches WHERE batch_code = ?", (code,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Batch was not found.")
+        user = _user()
+        if user.get("role") == "centre" and row["centre_id"] != user.get("centre_id"):
+            raise HTTPException(status_code=404, detail="Batch was not found.")
+        batch_id = int(row["id"])
+        centre_id = row["centre_id"]
+        candidate_ids = [
+            item["id"]
+            for item in conn.execute(
+                "SELECT id FROM candidates WHERE batch_id = ? OR batch_registration_number = ?",
+                (batch_id, code),
+            )
+        ]
+        record_ids = [
+            item["id"]
+            for item in conn.execute("SELECT id FROM attendance_records WHERE batch_id = ?", (batch_id,))
+        ]
+        if candidate_ids:
+            marks = ",".join("?" * len(candidate_ids))
+            record_ids.extend(
+                item["id"]
+                for item in conn.execute(
+                    f"SELECT id FROM attendance_records WHERE candidate_pk IN ({marks})",
+                    candidate_ids,
+                )
+            )
+            record_ids = list(dict.fromkeys(record_ids))
+        if record_ids:
+            marks = ",".join("?" * len(record_ids))
+            conn.execute(f"DELETE FROM attendance_sessions WHERE record_id IN ({marks})", record_ids)
+            conn.execute(f"DELETE FROM attendance_records WHERE id IN ({marks})", record_ids)
+        if candidate_ids:
+            marks = ",".join("?" * len(candidate_ids))
+            conn.execute(f"DELETE FROM reconciliation_issues WHERE candidate_pk IN ({marks})", candidate_ids)
+            conn.execute(f"DELETE FROM candidates WHERE id IN ({marks})", candidate_ids)
+        conn.execute("DELETE FROM attendance_dates WHERE batch_id = ?", (batch_id,))
+        conn.execute("DELETE FROM batches WHERE id = ?", (batch_id,))
+        seed = get_json(conn, "planned_classroom_days_seed_v1") or {}
+        if isinstance(seed, dict) and code in seed:
+            seed.pop(code, None)
+            set_json(conn, "planned_classroom_days_seed_v1", seed)
+        current = get_json(conn, "batch") or {}
+        if current.get("batch_code") == code:
+            nxt = conn.execute(
+                """
+                SELECT * FROM batches
+                ORDER BY CASE WHEN centre_id = ? THEN 0 ELSE 1 END, batch_start_date, batch_code
+                LIMIT 1
+                """,
+                (centre_id,),
+            ).fetchone()
+            if nxt is not None:
+                current.update(
+                    {
+                        "state": nxt["state"] or current.get("state"),
+                        "pia": nxt["pia"] or current.get("pia"),
+                        "sanction_order": nxt["sanction_order"] or current.get("sanction_order"),
+                        "training_center": nxt["training_center"] or current.get("training_center"),
+                        "batch_code": nxt["batch_code"],
+                        "batch_start_date": nxt["batch_start_date"],
+                        "expected_end_date": nxt["expected_end_date"],
+                    }
+                )
+                if nxt["centre_id"] is not None:
+                    set_json(conn, "active_centre_id", int(nxt["centre_id"]))
+            else:
+                current["batch_code"] = ""
+            set_json(conn, "batch", current)
+        conn.execute(
+            "UPDATE administrators SET active_batch_code = NULL WHERE active_batch_code = ?",
+            (code,),
+        )
+    return {"ok": True, "batch_code": code, "portal_changed": False}
 
 
 @router.post("/batches")

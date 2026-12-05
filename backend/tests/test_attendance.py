@@ -362,6 +362,17 @@ def test_four_full_and_one_half_out_of_nine_days_is_50_percent():
     assert totals.days_to_threshold == 9
 
 
+def test_planned_days_to_reach_75_uses_the_fixed_plan():
+    from decimal import Decimal
+
+    from app.calculator import planned_days_to_threshold
+
+    assert planned_days_to_threshold(Decimal("38"), 64, 75) == 10
+    assert planned_days_to_threshold(Decimal("36.5"), 64, 75) == 12
+    assert planned_days_to_threshold(Decimal("48"), 64, 75) == 0
+    assert planned_days_to_threshold(Decimal("41"), 64, 75) == 7
+
+
 def test_full_days_to_reach_75():
     assert full_days_to_reach(7, 10, 75) == 2
     assert full_days_to_reach(6.5, 10, 75) == 4
@@ -993,3 +1004,604 @@ def test_api_serves_candidates_exports_and_does_not_seed_attendance(tmp_path, mo
         settings["rules"]["full_day_hours"] = 6
         invalid = client.put("/api/settings", json=settings)
         assert invalid.status_code == 400
+
+
+def _classroom_dates(count, end=date(2026, 12, 5)):
+    from app.calculator import EXCLUDED_TRAINING_DAYS
+
+    days = []
+    cursor = date(2026, 10, 16)
+    while len(days) < count and cursor <= end:
+        if cursor.weekday() != 6 and cursor not in EXCLUDED_TRAINING_DAYS:
+            days.append(cursor)
+        cursor += timedelta(days=1)
+    assert len(days) == count
+    return days
+
+
+def _punch(day, **extra):
+    row = {
+        "candidate_pk": 1,
+        "attendance_date": day.isoformat() if hasattr(day, "isoformat") else day,
+        "calculated_status": "full_day",
+        "official_status": "present",
+        "official_categories": '["present"]',
+        "in_time": "09:00:00",
+        "out_time": "18:00:00",
+    }
+    row.update(extra)
+    return row
+
+
+def test_planned_classroom_attendance_for_pavani_is_64_point_06_percent():
+    from decimal import Decimal, ROUND_HALF_UP
+
+    from app.calculator import PLANNED_DAYS_NOT_SET, parse_planned_classroom_days, planned_classroom_result
+
+    report = date(2026, 12, 5)
+    days = _classroom_dates(41, report)
+    records = [_punch(day) for day in days]
+    result = planned_classroom_result(records, report_date=report, planned_days=64)
+    assert result["credited_classroom_days"] == 41
+    assert result["planned_classroom_percent"] == 64.06
+    assert result["planned_classroom_summary"] == "41 credited days / 64 planned classroom days."
+    assert result["planned_classroom_days"] == 64
+    # Kaushal shows 64.00%, which is this figure rounded to a whole number.
+    assert Decimal("64.06").quantize(Decimal("1"), rounding=ROUND_HALF_UP) == Decimal("64")
+    # The existing attendance % still rounds to a whole number. It is a different figure.
+    assert calculate_attendance(41, 0, 64) == 64.0
+
+    half = _punch(
+        date(2026, 12, 5),
+        calculated_status="half_day",
+        official_status="half_day",
+        official_categories='["half_day"]',
+        in_time="10:30:00",
+        out_time="18:00:00",
+    )
+    assert date(2026, 12, 5) not in days
+    with_half = planned_classroom_result(records + [half], report_date=report, planned_days=64)
+    assert with_half["credited_classroom_days"] == 42
+    assert with_half["planned_classroom_percent"] == 65.63
+    assert with_half["planned_classroom_summary"] == "42 credited days / 64 planned classroom days."
+
+    unmarked_half = _punch(
+        date(2026, 12, 5),
+        calculated_status="half_day",
+        official_status="half_day",
+        official_categories='["half_day"]',
+        in_time="",
+        out_time="",
+    )
+    label_only = planned_classroom_result(records + [unmarked_half], report_date=report, planned_days=64)
+    assert label_only["credited_classroom_days"] == 41.5
+    assert label_only["planned_classroom_percent"] == 64.84
+    assert label_only["planned_classroom_summary"] == "41.5 credited days / 64 planned classroom days."
+
+    present_list_half = _punch(
+        date(2026, 12, 4),
+        calculated_status="half_day",
+        official_status="half_day",
+        official_categories='["half_day"]',
+        in_time="10:52:05",
+        out_time="19:08:09",
+        raw_json='[{"category": "present"}]',
+    )
+    present_list_absent = _punch(
+        date(2026, 12, 5),
+        calculated_status="absent",
+        official_status="absent",
+        official_categories='["absent"]',
+        in_time="16:56:00",
+        out_time="18:23:09",
+        raw_json='[{"category": "present"}]',
+    )
+    assert date(2026, 12, 4) not in days
+    assert date(2026, 12, 5) not in days
+    matched = planned_classroom_result(
+        records + [present_list_half, present_list_absent],
+        report_date=report,
+        planned_days=64,
+    )
+    assert matched["credited_classroom_days"] == 43
+    assert matched["planned_classroom_percent"] == 67.19
+
+    duplicated = planned_classroom_result(records + [dict(records[0])], report_date=report, planned_days=64)
+    assert duplicated["credited_classroom_days"] == 41
+
+    sunday = _punch(date(2026, 11, 1))
+    assert sunday["attendance_date"] == "2026-11-01"
+    assert date(2026, 11, 1).weekday() == 6
+    ojt = _punch(
+        date(2026, 12, 4),
+        official_status="ojt",
+        official_categories='["ojt"]',
+        calculated_status="full_day",
+    )
+    after = _punch(date(2026, 12, 7))
+    absent = _punch(
+        date(2026, 12, 5),
+        calculated_status="absent",
+        official_status="absent",
+        in_time="",
+        out_time="",
+    )
+    punched_absent = _punch(
+        date(2026, 12, 5),
+        calculated_status="absent",
+        official_status="absent",
+        official_categories='["absent"]',
+        in_time="14:53:12",
+        out_time="18:13:41",
+        raw_json="[]",
+    )
+    came_in = planned_classroom_result(records + [punched_absent], report_date=report, planned_days=64)
+    assert came_in["credited_classroom_days"] == 42
+    assert came_in["planned_classroom_percent"] == 65.63
+    check_in_only = _punch(
+        date(2026, 12, 5),
+        calculated_status="absent",
+        official_status="absent",
+        official_categories='["absent"]',
+        in_time="08:35:57",
+        out_time="",
+        raw_json='[{"category": "present"}]',
+    )
+    one_punch = planned_classroom_result(records + [check_in_only], report_date=report, planned_days=64)
+    assert one_punch["credited_classroom_days"] == 41.5
+    assert one_punch["planned_classroom_percent"] == 64.84
+    assert date(2026, 12, 4) not in days
+    assert date(2026, 12, 5) not in days
+    unchanged = planned_classroom_result(
+        records + [dict(records[0]), sunday, ojt, after, absent],
+        report_date=report,
+        planned_days=64,
+    )
+    assert unchanged["credited_classroom_days"] == 41
+    assert unchanged["planned_classroom_percent"] == 64.06
+    later = planned_classroom_result(records + [ojt, after], report_date=date(2026, 12, 7), planned_days=64)
+    assert later["credited_classroom_days"] == 42
+    assert later["planned_classroom_days"] == 64
+    assert later["planned_classroom_percent"] == 65.63
+
+    missing = planned_classroom_result(records, report_date=report, planned_days=None)
+    assert missing["planned_classroom_percent"] is None
+    assert missing["planned_classroom_summary"] == PLANNED_DAYS_NOT_SET
+    assert missing["credited_classroom_days"] is None
+    assert parse_planned_classroom_days("") is None
+    assert parse_planned_classroom_days("64") == 64
+    with pytest.raises(ValueError):
+        parse_planned_classroom_days(0)
+    with pytest.raises(ValueError):
+        parse_planned_classroom_days(1.5)
+    with pytest.raises(ValueError):
+        parse_planned_classroom_days(-2)
+    with pytest.raises(ValueError):
+        parse_planned_classroom_days("no")
+
+
+def _batch_settings(code, centre):
+    return {
+        "state": "ANDHRA PRADESH",
+        "pia": "KK Educational and Rural Development Society",
+        "sanction_order": "SO26D021933",
+        "training_center": centre,
+        "batch_code": code,
+        "batch_start_date": "2026-10-16",
+        "expected_end_date": "",
+        "status": "active",
+    }
+
+
+def _insert_candidate(conn, *, name, candidate_id, batch_id, batch_code):
+    conn.execute(
+        """
+        INSERT INTO candidates (
+            candidate_id, attendance_id, name, sr_no, candidate_status, add_remove_date,
+            batch_registration_number, batch_id, created_at, updated_at
+        ) VALUES (?, '1', ?, 1, 'Active', '2026-10-16', ?, ?, 'now', 'now')
+        """,
+        (candidate_id, name, batch_code, batch_id),
+    )
+    return conn.execute("SELECT id FROM candidates WHERE candidate_id = ?", (candidate_id,)).fetchone()["id"]
+
+
+def _insert_record(conn, candidate_pk, batch_id, row):
+    conn.execute(
+        """
+        INSERT INTO attendance_records (
+            candidate_pk, attendance_date, batch_id, official_status, official_categories,
+            calculated_status, in_time, out_time, data_source, last_synced_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'kaushal_portal', 'now')
+        """,
+        (
+            candidate_pk,
+            row["attendance_date"],
+            batch_id,
+            row["official_status"],
+            row["official_categories"],
+            row["calculated_status"],
+            row["in_time"],
+            row["out_time"],
+        ),
+    )
+
+
+def test_planned_days_follow_the_batch_code_and_a_saved_edit_survives_reload(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATTENDANCE_DB", str(tmp_path / "planned.db"))
+    from app.db import init_db, read_conn, set_planned_classroom_days, transaction, upsert_batch
+
+    init_db()
+    with transaction() as conn:
+        upsert_batch(conn, _batch_settings("BT26D099999", "KKERS-ONGOLE"))
+        upsert_batch(conn, _batch_settings("bt26d023667", "KKERS-ONGOLE"))
+        upsert_batch(conn, _batch_settings("BT26D023667", "Some Other Centre"))
+    with read_conn() as conn:
+        stored = {
+            row["batch_code"]: row["planned_classroom_days"]
+            for row in conn.execute("SELECT batch_code, planned_classroom_days FROM batches")
+        }
+    assert stored["BT26D023667"] == 64
+    assert stored["BT26D099999"] is None
+    assert stored["bt26d023667"] is None
+
+    with transaction() as conn:
+        set_planned_classroom_days(conn, "BT26D023667", 70)
+        set_planned_classroom_days(conn, "BT26D099999", 40)
+    init_db()
+    with read_conn() as conn:
+        stored = {
+            row["batch_code"]: row["planned_classroom_days"]
+            for row in conn.execute("SELECT batch_code, planned_classroom_days FROM batches")
+        }
+    assert stored["BT26D023667"] == 70
+    assert stored["BT26D099999"] == 40
+
+    with transaction() as conn:
+        set_planned_classroom_days(conn, "BT26D023667", None)
+        upsert_batch(conn, _batch_settings("BT26D023667", "Some Other Centre"))
+    init_db()
+    with read_conn() as conn:
+        ongole = conn.execute(
+            "SELECT planned_classroom_days FROM batches WHERE batch_code = 'BT26D023667'"
+        ).fetchone()
+        other = conn.execute(
+            "SELECT planned_classroom_days FROM batches WHERE batch_code = 'BT26D099999'"
+        ).fetchone()
+    assert ongole["planned_classroom_days"] is None
+    assert other["planned_classroom_days"] == 40
+
+
+def test_dashboard_and_exports_share_planned_classroom_attendance(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATTENDANCE_DB", str(tmp_path / "metric.db"))
+    fixed = date(2026, 12, 5)
+    monkeypatch.setattr("app.reporting.today_ist", lambda: fixed)
+    from app.calculator import full_days_to_reach
+    from app.db import init_db, read_conn, set_json, set_planned_classroom_days, transaction, upsert_batch
+    from app.reporting import candidate_export_sheets, daily_export_rows, dashboard, low_attendance_rows
+
+    init_db()
+    present_days = _classroom_dates(41, fixed)
+    with transaction() as conn:
+        ongole_id = upsert_batch(conn, _batch_settings("BT26D023667", "Some Other Centre"))
+        other_id = upsert_batch(conn, {**_batch_settings("BT26D077777", "KKERS-ONGOLE"), "batch_start_date": "2026-12-01"})
+        blank_id = upsert_batch(conn, _batch_settings("BT26D066666", "KKERS-ONGOLE"))
+        set_planned_classroom_days(conn, "BT26D077777", 30)
+        pavani_id = _insert_candidate(
+            conn, name="Pavani", candidate_id="2628000001", batch_id=ongole_id, batch_code="BT26D023667"
+        )
+        for day in present_days:
+            _insert_record(conn, pavani_id, ongole_id, _punch(day, candidate_pk=pavani_id))
+        _insert_record(
+            conn,
+            pavani_id,
+            ongole_id,
+            _punch(
+                date(2026, 12, 4),
+                candidate_pk=pavani_id,
+                official_status="ojt",
+                official_categories='["ojt"]',
+                calculated_status="full_day",
+            ),
+        )
+        _insert_record(conn, pavani_id, ongole_id, _punch(date(2026, 12, 7), candidate_pk=pavani_id))
+        other_id_candidate = _insert_candidate(
+            conn, name="Other Batch", candidate_id="2628000002", batch_id=other_id, batch_code="BT26D077777"
+        )
+        for day in (date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3), date(2026, 12, 4)):
+            _insert_record(conn, other_id_candidate, other_id, _punch(day, candidate_pk=other_id_candidate))
+        _insert_candidate(
+            conn, name="Unset Batch", candidate_id="2628000003", batch_id=blank_id, batch_code="BT26D066666"
+        )
+        set_json(
+            conn,
+            "batch",
+            {
+                "state": "ANDHRA PRADESH",
+                "pia": "PIA",
+                "sanction_order": "SO",
+                "training_center": "Some Other Centre",
+                "batch_code": "BT26D023667",
+                "batch_start_date": "2026-10-16",
+                "expected_end_date": "",
+            },
+        )
+
+    with read_conn() as conn:
+        payload = dashboard(conn, "2026-12-05")
+        pavani = next(row for row in payload["planned_attendance"] if row["name"] == "Pavani")
+        assert pavani["planned_classroom_percent"] == 64.06
+        assert pavani["planned_classroom_summary"] == "41 credited days / 64 planned classroom days."
+        assert payload["batch"]["planned_classroom_days"] == 64
+        sheets = candidate_export_sheets(conn)
+        exported = next(row for row in sheets[0][1] if row["Candidate Name"] == "Pavani")
+        assert exported["Planned Classroom Attendance %"] == 64.06
+        assert exported["Planned classroom day counts"] == pavani["planned_classroom_summary"]
+        assert exported["Attendance %"] == calculate_attendance(
+            exported["Full Days"], exported["Half Days"], exported["Total Working Days"]
+        )
+        daily = daily_export_rows(conn, "2026-12-05")
+        daily_row = next(row for row in daily if row["Candidate Name"] == "Pavani")
+        assert daily_row["Planned Classroom Attendance %"] == 64.06
+        assert daily_row["Attendance %"] == exported["Attendance %"]
+        later_daily = daily_export_rows(conn, "2026-12-07")
+        later_row = next(row for row in later_daily if row["Candidate Name"] == "Pavani")
+        assert later_row["Planned Classroom Attendance %"] == 65.63
+        assert later_row["Planned classroom day counts"].startswith("42 credited days / 64 ")
+        assert later_row["Attendance %"] == exported["Attendance %"]
+        low = low_attendance_rows(conn)
+        if exported["Attendance %"] is not None and exported["Attendance %"] < 75:
+            low_row = next(row for row in low if row["Candidate Name"] == "Pavani")
+            assert low_row["Attendance %"] == exported["Attendance %"]
+            assert low_row["Planned Classroom Attendance %"] == 64.06
+            assert low_row["Full days to reach threshold"] == full_days_to_reach(
+                exported["Full Days"] + exported["Half Days"] * 0.5,
+                exported["Total Working Days"],
+                75,
+            )
+        else:
+            assert all(row["Candidate Name"] != "Pavani" for row in low)
+        assert exported["Attendance %"] != exported["Planned Classroom Attendance %"]
+
+    def show(code, start):
+        with transaction() as conn:
+            set_json(
+                conn,
+                "batch",
+                {
+                    "state": "ANDHRA PRADESH",
+                    "pia": "PIA",
+                    "sanction_order": "SO",
+                    "training_center": "KKERS-ONGOLE",
+                    "batch_code": code,
+                    "batch_start_date": start,
+                    "expected_end_date": "",
+                },
+            )
+
+    show("BT26D077777", "2026-12-01")
+    with read_conn() as conn:
+        other_dash = dashboard(conn, "2026-12-05")
+        assert [row["name"] for row in other_dash["planned_attendance"]] == ["Other Batch"]
+        other = other_dash["planned_attendance"][0]
+        assert other["planned_classroom_days"] == 30
+        assert other["credited_classroom_days"] == 4
+        assert other["planned_classroom_percent"] == 13.33
+        assert other["planned_classroom_summary"] == "4 credited days / 30 planned classroom days."
+        assert low_attendance_rows(conn) == []
+        assert other_dash["below_threshold"] == []
+        stats = candidate_export_sheets(conn)[0][1][0]
+        # 5 Dec is still today, so the existing percentage leaves it out. Four finalized
+        # class days are all present: 100%. Planned attendance stays 4 / 30.
+        assert stats["Attendance %"] == 100.0
+        assert stats["Planned Classroom Attendance %"] == 13.33
+
+    show("BT26D066666", "2026-10-16")
+    with read_conn() as conn:
+        blank = dashboard(conn, "2026-12-05")
+        person = blank["planned_attendance"][0]
+        assert person["name"] == "Unset Batch"
+        assert person["planned_classroom_percent"] is None
+        assert person["planned_classroom_summary"] == "Planned classroom days not set."
+        exported_blank = candidate_export_sheets(conn)[0][1][0]
+        assert exported_blank["Planned Classroom Attendance %"] == "Planned classroom days not set."
+        assert exported_blank["Attendance %"] == ""
+
+
+def test_api_saves_planned_classroom_days_without_changing_other_batches(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    monkeypatch.setenv("ATTENDANCE_DB", str(tmp_path / "api-planned.db"))
+    monkeypatch.setenv("ATTENDANCE_SKIP_SEED", "1")
+    from fastapi.testclient import TestClient
+
+    from app.db import init_db, transaction, upsert_batch
+    from app.main import app
+
+    init_db()
+    with transaction() as conn:
+        upsert_batch(conn, _batch_settings("BT26D023667", "Not Ongole"))
+        upsert_batch(conn, _batch_settings("BT26D088888", "KKERS-ONGOLE"))
+
+    def listed(client):
+        payload = client.get("/api/batches")
+        assert payload.status_code == 200
+        return {row["batch_code"]: row["planned_classroom_days"] for row in payload.json()["batches"]}
+
+    with TestClient(app) as client:
+        login = client.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"})
+        assert login.status_code == 200
+        assert listed(client) == {"BT26D023667": 64, "BT26D088888": None}
+        rejected = client.put(
+            "/api/batches/BT26D088888/planned-classroom-days",
+            json={"planned_classroom_days": 1.5},
+        )
+        assert rejected.status_code == 400
+        assert client.put(
+            "/api/batches/BT26D088888/planned-classroom-days",
+            json={"planned_classroom_days": 0},
+        ).status_code == 400
+        saved = client.put(
+            "/api/batches/BT26D088888/planned-classroom-days",
+            json={"planned_classroom_days": 22},
+        )
+        assert saved.status_code == 200
+        assert saved.json()["planned_classroom_days"] == 22
+        assert listed(client)["BT26D023667"] == 64
+        assert listed(client)["BT26D088888"] == 22
+        edited = client.put(
+            "/api/batches/BT26D023667/planned-classroom-days",
+            json={"planned_classroom_days": 80},
+        )
+        assert edited.status_code == 200
+        assert edited.json()["planned_classroom_days"] == 80
+
+    init_db()
+    with TestClient(app) as client:
+        assert client.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"}).status_code == 200
+        assert listed(client) == {"BT26D023667": 80, "BT26D088888": 22}
+        cleared = client.put(
+            "/api/batches/BT26D023667/planned-classroom-days",
+            json={"planned_classroom_days": None},
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["planned_classroom_days"] is None
+        assert listed(client)["BT26D088888"] == 22
+
+    init_db()
+    with TestClient(app) as client:
+        assert client.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"}).status_code == 200
+        assert listed(client) == {"BT26D023667": None, "BT26D088888": 22}
+
+
+def test_report_api_rows_match_the_date_table():
+    from app.portal_parse import pick_portal_row, present_rows_from_report_api, summaries_from_report_api
+
+    state = pick_portal_row(
+        [{"stateCode": "AP", "stateName": "Andhra Pradesh"}, {"stateCode": "TS", "stateName": "Telangana"}],
+        "ANDHRA PRADESH",
+        "stateName",
+        "stateCode",
+    )
+    center = pick_portal_row(
+        [
+            {"id": 1, "trainingCenterName": "KKERDS-Guntur"},
+            {"id": 2, "trainingCenterName": "KKERDS-Ongole, Prakasam"},
+        ],
+        "KKERDS-ONGOLE",
+        "trainingCenterName",
+        "id",
+    )
+    dotted = pick_portal_row(
+        [{"id": 9, "trainingCenterName": "K.K.E.R.D.S ONGOLE"}],
+        "KKERDS-ONGOLE",
+        "trainingCenterName",
+    )
+    assert state["stateCode"] == "AP"
+    assert center["id"] == 2
+    assert dotted["id"] == 9
+    exact = pick_portal_row(
+        [{"id": 1, "trainingCenterName": "KKERDS-Ongole"}, {"id": 2, "trainingCenterName": "KKERDS Ongole Centre"}],
+        "KKERDS-ONGOLE",
+        "trainingCenterName",
+    )
+    assert exact["id"] == 1
+    assert pick_portal_row(
+        [
+            {"id": 1, "trainingCenterName": "KKERDS Ongole North"},
+            {"id": 2, "trainingCenterName": "KKERDS Ongole South"},
+        ],
+        "KKERDS-ONGOLE",
+        "trainingCenterName",
+    ) is None
+
+    summaries, warnings = summaries_from_report_api(
+        [
+            {
+                "batch_id": 4059,
+                "log_date": "16-10-2026",
+                "candidate_enrolled": 30,
+                "present_no": 22,
+                "half_day": 3,
+                "absent_no": 5,
+                "rf_attendance": 0,
+                "total_candiddate_ojt": 0,
+                "is_log_fill": "Y",
+            }
+        ]
+    )
+    assert warnings == []
+    assert summaries[0]["date"] == "2026-10-16"
+    assert summaries[0]["present"] == 22
+    assert summaries[0]["half_day"] == 3
+    assert summaries[0]["logbook"] == "Completed"
+    assert summaries[0]["log_date"] == "16-10-2026"
+
+    rows = present_rows_from_report_api(
+        [{"org_emp_code": "2628000001", "candidate_name": "Pavani", "IN_TIME": "09:05:00", "OUT_TIME": "18:01:00"}],
+        "2026-10-16",
+    )
+    assert rows[0]["category"] == "present"
+    assert rows[0]["candidate_id"] == "2628000001"
+    assert rows[0]["in_time"] == "09:05:00"
+    assert rows[0]["out_time"] == "18:01:00"
+
+
+def test_delete_batch_removes_its_candidates_and_leaves_other_batches(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    monkeypatch.setenv("ATTENDANCE_DB", str(tmp_path / "api-delete-batch.db"))
+    monkeypatch.setenv("ATTENDANCE_SKIP_SEED", "1")
+    from fastapi.testclient import TestClient
+
+    from app.db import init_db, set_json, transaction, upsert_batch
+    from app.main import app
+
+    init_db()
+    with transaction() as conn:
+        keep_id = upsert_batch(conn, _batch_settings("BT26D023667", "Keep Centre"))
+        drop_id = upsert_batch(conn, _batch_settings("SO26D021932", "Drop Centre"))
+        _insert_candidate(
+            conn, name="Mekala Mersi", candidate_id="2628088917", batch_id=drop_id, batch_code="SO26D021932"
+        )
+        conn.execute(
+            """
+            INSERT INTO attendance_dates (batch_id, attendance_date, present_count)
+            VALUES (?, '2026-11-20', 0)
+            """,
+            (drop_id,),
+        )
+        set_json(conn, "batch", {"batch_code": "SO26D021932", "training_center": "Drop Centre"})
+        assert keep_id != drop_id
+
+    with TestClient(app) as client:
+        assert client.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"}).status_code == 200
+        missing = client.delete("/api/batches/NO-SUCH-BATCH")
+        assert missing.status_code == 404
+        deleted = client.delete("/api/batches/SO26D021932")
+        assert deleted.status_code == 200
+        assert deleted.json()["batch_code"] == "SO26D021932"
+        listed = client.get("/api/batches")
+        assert listed.status_code == 200
+        codes = [row["batch_code"] for row in listed.json()["batches"]]
+        assert codes == ["BT26D023667"]
+        assert listed.json()["active_batch_code"] == "BT26D023667"
+
+
+def test_incremental_sync_rereads_a_date_whose_present_names_were_not_saved():
+    from app.sync_service import _should_process
+
+    summary = {"date": "2026-10-12", "enrolled": 30, "present": 28, "half_day": 0, "absent": 2, "rf": 0, "ojt": 0, "logbook": "Completed"}
+    existing = {
+        "detail_synced": 1,
+        "enrolled_count": 30,
+        "present_count": 28,
+        "half_day_count": 0,
+        "absent_count": 2,
+        "rf_attendance_count": 0,
+        "ojt_attendance_count": 0,
+        "logbook_status": "Completed",
+    }
+    assert _should_process(summary, existing, "incremental", None, None, stored_records=0) is True
+    assert _should_process(summary, existing, "incremental", None, None, stored_records=28) is False
+    absent_day = {**summary, "present": 0, "absent": 30}
+    absent_saved = {**existing, "present_count": 0, "absent_count": 30}
+    assert _should_process(absent_day, absent_saved, "incremental", None, None, stored_records=0) is False

@@ -492,6 +492,247 @@ def _percentage(credits: Decimal, total: Decimal) -> float:
     return float(whole)
 
 
+PLANNED_DAYS_NOT_SET = "Planned classroom days not set."
+
+
+def parse_planned_classroom_days(value: object) -> Optional[int]:
+    """Blank, or a positive whole number. Zero, fractions, and text are rejected."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("Planned classroom days must be a positive whole number.")
+    if isinstance(value, str):
+        text = value.strip()
+        if text == "":
+            return None
+        if not text.isdigit():
+            raise ValueError("Planned classroom days must be a positive whole number.")
+        number = int(text)
+    elif isinstance(value, int):
+        number = value
+    elif isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError("Planned classroom days must be a positive whole number.")
+        number = int(value)
+    else:
+        raise ValueError("Planned classroom days must be a positive whole number.")
+    if number <= 0:
+        raise ValueError("Planned classroom days must be a positive whole number.")
+    return number
+
+
+def format_day_count(value: Decimal) -> str:
+    quantized = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    text = format(quantized, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def is_ojt_attendance(record: Optional[dict]) -> bool:
+    """True when the stored row is OJT attendance rather than a classroom day."""
+    if not record:
+        return False
+    official = str(record.get("official_status") or "").strip().casefold()
+    categories = {item.casefold() for item in _category_set(record)}
+    if official == "ojt":
+        return True
+    return "ojt" in categories and not bool(categories & {"present", "half_day", "absent"})
+
+
+def _portal_present_list(record: dict) -> bool:
+    """True when Kaushal's present list included this classroom day.
+
+    Hour recalculation rewrites the stored status, so a late arrival or an
+    early exit can become half day or absent. The fetched present-list row
+    stays in raw_json with category present, and that day counts as a full day.
+    """
+    raw = record.get("raw_json")
+    if isinstance(raw, str):
+        if not raw.strip():
+            return False
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return False
+    rows = raw if isinstance(raw, list) else [raw]
+    for row in rows:
+        if isinstance(row, dict) and str(row.get("category") or "").strip().casefold() == "present":
+            return True
+    return False
+
+
+def _classroom_punch_count(record: dict) -> int:
+    """How many real punches this day has: check-in, check-out, or both.
+
+    A blank clock, an invalid clock, and a 00:00 check-out are not a punch.
+    """
+    in_clock, in_invalid = parse_clock(record.get("in_time"))
+    out_clock, out_invalid = parse_clock(record.get("out_time"))
+    if out_clock == time(0, 0):
+        out_clock = None
+    count = 0
+    if in_clock is not None and not in_invalid:
+        count += 1
+    if out_clock is not None and not out_invalid:
+        count += 1
+    return count
+
+
+def classroom_day_credit(record: Optional[dict]) -> Decimal:
+    """Credit for one classroom attendance row.
+
+    Check-in and check-out together are one full day, even when the hour
+    check marks the day half or absent. A check-in with no check-out is half
+    a day, which is how Kaushal's percentage treats that day. A day on
+    Kaushal's present list with no stored punch is one full day. A half day
+    with no punch is 0.5. OJT and a day with no punch contribute nothing.
+    """
+    if not record or is_ojt_attendance(record):
+        return Decimal(0)
+    punches = _classroom_punch_count(record)
+    if punches >= 2:
+        return Decimal(1)
+    if punches == 1:
+        return Decimal("0.5")
+    if _portal_present_list(record):
+        return Decimal(1)
+    _status, credit = _credit(record)
+    if credit is None:
+        return Decimal(0)
+    return Decimal(str(credit))
+
+
+def _record_candidate_key(record: dict):
+    value = record.get("candidate_pk")
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _is_classroom_date(
+    day: date,
+    *,
+    enrollment: Optional[date] = None,
+    removal: Optional[date] = None,
+    batch_end: Optional[date] = None,
+) -> bool:
+    """Classroom dates follow the same calendar the attendance matrix already uses."""
+    if day.weekday() == 6 or day in EXCLUDED_TRAINING_DAYS:
+        return False
+    if batch_end and day > batch_end:
+        return False
+    if removal and day > removal:
+        return False
+    if enrollment and day < enrollment:
+        return False
+    return True
+
+
+def credited_classroom_days(
+    records: Iterable[dict],
+    report_date: date,
+    *,
+    enrollment: Optional[date] = None,
+    removal: Optional[date] = None,
+    batch_end: Optional[date] = None,
+) -> Decimal:
+    """Classroom credit through the report date.
+
+    Check-in and check-out together count as one full day even when local
+    hours mark the day half or absent. A check-in with no check-out counts as
+    half a day. A day Kaushal listed as present, with no stored punch, also
+    counts as one full day. Each candidate and classroom date counts once. A
+    later duplicate does not add another day. OJT rows, Sundays, and dates
+    after the report date are left out. A day with no punch adds nothing.
+    """
+    chosen: dict[tuple, dict] = {}
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        day = parse_date(record.get("attendance_date"))
+        if day is None or day > report_date or is_ojt_attendance(record):
+            continue
+        if not _is_classroom_date(day, enrollment=enrollment, removal=removal, batch_end=batch_end):
+            continue
+        key = (_record_candidate_key(record), day)
+        if key in chosen:
+            continue
+        chosen[key] = record
+    total = Decimal(0)
+    for record in chosen.values():
+        total += classroom_day_credit(record)
+    return total
+
+
+def planned_days_to_threshold(credited: Decimal, planned_days: int, target_percent: float = 75) -> int:
+    """Full days still needed to reach the target share of the saved plan.
+
+    The plan stays fixed, including future classroom days. A half credit
+    rounds up to the next full day.
+    """
+    target_credits = (Decimal(str(target_percent)) / Decimal(100)) * Decimal(int(planned_days))
+    shortfall = target_credits - credited
+    if shortfall <= 0:
+        return 0
+    return int(shortfall.to_integral_value(rounding=ROUND_CEILING))
+
+
+def planned_classroom_result(
+    records: Iterable[dict],
+    *,
+    report_date: date,
+    planned_days: Optional[int],
+    enrollment: Optional[date] = None,
+    removal: Optional[date] = None,
+    batch_end: Optional[date] = None,
+    target_percent: float = 75,
+) -> dict:
+    """Planned Classroom Attendance % for one candidate.
+
+    Numerator is credited classroom days through the report date.
+    Denominator is the batch's saved planned classroom days, including days
+    that have not happened yet. This is not the official Kaushal percentage
+    and it is not used for assessment eligibility.
+    """
+    report = report_date.isoformat() if isinstance(report_date, date) else None
+    empty = {
+        "planned_classroom_days": None,
+        "credited_classroom_days": None,
+        "planned_classroom_percent": None,
+        "planned_classroom_summary": PLANNED_DAYS_NOT_SET,
+        "planned_days_to_threshold": None,
+        "planned_threshold": None,
+        "planned_report_date": report,
+    }
+    if planned_days is None or int(planned_days) <= 0:
+        return empty
+    credited = credited_classroom_days(
+        records,
+        report_date,
+        enrollment=enrollment,
+        removal=removal,
+        batch_end=batch_end,
+    )
+    percent = (credited / Decimal(int(planned_days))) * Decimal(100)
+    percent = percent.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    credits_text = format_day_count(credited)
+    return {
+        "planned_classroom_days": int(planned_days),
+        "credited_classroom_days": float(credited.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+        "planned_classroom_percent": float(percent),
+        "planned_classroom_summary": (
+            f"{credits_text} credited days / {int(planned_days)} planned classroom days."
+        ),
+        "planned_days_to_threshold": planned_days_to_threshold(credited, int(planned_days), target_percent),
+        "planned_threshold": float(target_percent),
+        "planned_report_date": report,
+    }
+
+
 def is_eligible_day(
     day: date,
     *,

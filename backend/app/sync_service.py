@@ -8,11 +8,10 @@ import queue
 import threading
 from datetime import timedelta
 
-from .calculator import now_iso, parse_date
-from .candidate_sync import filter_dates, group_punches_by_date, reconcile_punch_date
+from .calculator import now_iso, parse_date, today_ist
 from .db import transaction, upsert_batch
-from .matching import clean_id
 from .portal import PortalClient, PortalError, SyncCancelled
+from .reconcile import reconcile_date
 
 logger = logging.getLogger("attendance.sync")
 
@@ -344,155 +343,133 @@ class SyncManager:
         if not candidates:
             raise PortalError(f"{batch_label}: import the master candidate workbook before syncing.")
 
-        all_punches: list[dict] = []
-        candidate_failures = 0
-        total_candidates = len(candidates)
-        self.update(
-            sync_id,
-            progress_step="extracting_records",
-            progress_current=0,
-            progress_total=total_candidates,
-            status="running",
-            message=f"{batch_label}: reading candidate 0 of {total_candidates}",
-        )
-        for index, candidate in enumerate(candidates, start=1):
-            if self.cancel_event.is_set():
-                raise SyncCancelled("Sync cancelled by the administrator.")
-            cid = clean_id(candidate.get("candidate_id"))
-            name = candidate.get("name") or cid or f"#{candidate.get('id')}"
-            self.update(
-                sync_id,
-                progress_step="extracting_records",
-                progress_current=index,
-                progress_total=total_candidates,
-                message=f"{batch_label} · reading {name} ({index} of {total_candidates})",
-            )
-            if not cid:
-                self.log(sync_id, f"{batch_label} · {name}: skipped — blank KP Id on the master list.")
-                candidate_failures += 1
-                continue
-            try:
-                rows, notes = self.portal.fetch_candidate_punches(cid)
-                for note in notes:
-                    self.log(sync_id, f"{batch_label}: {note}")
-                for row in rows:
-                    if not row.get("candidate_id"):
-                        row["candidate_id"] = cid
-                    row["attendance_id"] = None
-                    if not row.get("name"):
-                        row["name"] = candidate.get("name") or ""
-                all_punches.extend(rows)
-            except SyncCancelled:
-                raise
-            except Exception as exc:
-                candidate_failures += 1
-                self.log(sync_id, f"{batch_label} · {name} (KP Id {cid}): {exc}")
-                logger.exception("Candidate KP Id %s failed", cid)
-
-        by_date = group_punches_by_date(all_punches)
-        discovered_dates = sorted(by_date.keys())
+        discovered, portal_batch_id = self.portal.read_report_dates(batch)
+        fast_report = True
+        discovered.sort(key=lambda item: item["date"])
+        today = today_ist().isoformat()
+        discovered = [row for row in discovered if row.get("date") and row["date"] <= today]
         with transaction() as conn:
+            for row in discovered:
+                _upsert_summary(conn, batch_id, row)
             existing = {
                 row["attendance_date"]: dict(row)
                 for row in conn.execute("SELECT * FROM attendance_dates WHERE batch_id = ?", (batch_id,))
             }
-        selected_dates = filter_dates(
-            discovered_dates,
-            mode=mode,
-            date_from=date_from,
-            date_to=date_to,
-            existing=existing,
-        )
-        if mode == "range" and date_from and date_to:
-            missing = _dates_not_on_portal(
-                [{"date": day} for day in discovered_dates],
+            stored_records = {
+                row["attendance_date"]: row["n"]
+                for row in conn.execute(
+                    """
+                    SELECT attendance_date, COUNT(*) AS n
+                    FROM attendance_records
+                    WHERE batch_id = ?
+                    GROUP BY attendance_date
+                    """,
+                    (batch_id,),
+                )
+            }
+        selected = [
+            row
+            for row in discovered
+            if _should_process(
+                row,
+                existing.get(row["date"]),
+                mode,
                 date_from,
                 date_to,
+                stored_records=stored_records.get(row["date"], 0),
             )
+        ]
+        if mode == "range" and date_from and date_to:
+            missing = _dates_not_on_portal(discovered, date_from, date_to)
             if missing:
                 self.log(
                     sync_id,
-                    f"{batch_label}: no punches for "
+                    f"{batch_label}: the Candidate Attendance Report did not list "
                     + ", ".join(missing[:40])
                     + ("…" if len(missing) > 40 else ""),
                 )
+        candidate_failures = 0
 
         saved = 0
         processed = 0
         failures = 0
-        total = len(selected_dates)
+        total = len(selected)
         self.update(
             sync_id,
-            progress_step="reconciling",
+            progress_step="processing_dates",
             progress_current=0,
             progress_total=total,
+            dates_discovered=len(discovered),
             status="running",
-            message=f"{batch_label} · calculating attendance (0 of {total})",
+            message=f"{batch_label} · Candidate Attendance Report has {len(discovered)} dates",
         )
         if total == 0:
-            self.log(
-                sync_id,
-                f"{batch_label}: no attendance dates needed saving."
-                if not candidate_failures
-                else f"{batch_label}: finished with {candidate_failures} candidate read error(s) and no dates to save.",
-            )
-            return saved, processed, len(discovered_dates), candidate_failures, failures
+            self.log(sync_id, f"{batch_label}: no attendance dates needed saving.")
+            return saved, processed, len(discovered), candidate_failures, failures
 
-        # Fetch stays sequential on one Chrome page; parallelize only DB reconcile/save.
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        present_by_date: dict[str, list[dict]] = {}
+        if fast_report:
+            present_by_date = self.portal.read_present_rows(portal_batch_id, selected)
 
-        def _save_one_day(day: str) -> tuple[str, int]:
+        for index, summary in enumerate(selected, start=1):
             if self.cancel_event.is_set():
                 raise SyncCancelled("Sync cancelled by the administrator.")
-            attendance_day = parse_date(day)
-            if attendance_day is None:
-                raise PortalError(f"Unreadable attendance date {day}")
-            summary, result = reconcile_punch_date(
-                attendance_day=attendance_day,
-                day_punches=by_date.get(day, []),
-                candidates=candidates,
-                rules=rules,
+            day = summary.get("date")
+            self.update(
+                sync_id,
+                progress_step="processing_dates",
+                progress_current=index,
+                progress_total=total,
+                message=f"{batch_label} · reading {day} ({index} of {total})",
             )
-            with transaction() as conn:
-                _upsert_summary(conn, batch_id, summary)
-                written = _persist_date(
-                    conn,
-                    batch_id,
-                    summary,
-                    result,
-                    sync_id,
-                    replace=mode in {"full", "range"},
+            try:
+                if fast_report:
+                    details = present_by_date.get(day, [])
+                    opened = {"present"}
+                    for category in ("half_day", "absent", "rf", "ojt"):
+                        if not summary.get(category):
+                            opened.add(category)
+                    failed: set[str] = set()
+                    notes = []
+                else:
+                    details, opened, failed, notes = self.portal.extract_date(summary)
+                for note in notes:
+                    self.log(sync_id, f"{batch_label}: {note}")
+                result = reconcile_date(
+                    attendance_day=parse_date(day),
+                    summary=summary,
+                    detail_rows=details,
+                    candidates=candidates,
+                    rules=rules,
+                    opened_categories=opened,
+                    failed_categories=failed,
                 )
-            return day, written
-
-        workers = min(4, total)
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(_save_one_day, day): day for day in selected_dates}
-            for future in as_completed(futures):
-                if self.cancel_event.is_set():
-                    for pending in futures:
-                        pending.cancel()
-                    raise SyncCancelled("Sync cancelled by the administrator.")
-                day = futures[future]
-                try:
-                    _, written = future.result()
-                    saved += written
-                    processed += 1
-                except SyncCancelled:
-                    raise
-                except Exception as exc:
-                    failures += 1
-                    self.log(sync_id, f"{batch_label} · {day}: {exc}")
-                    logger.exception("Date %s failed", day)
-                self.update(
-                    sync_id,
-                    progress_step="saving",
-                    progress_current=processed + failures,
-                    progress_total=total,
-                    records_saved=saved,
-                    message=f"{batch_label} · saving dates ({processed + failures} of {total}) · saved {saved}",
-                )
-        return saved, processed, len(discovered_dates), candidate_failures, failures
+                with transaction() as conn:
+                    written = _persist_date(
+                        conn,
+                        batch_id,
+                        summary,
+                        result,
+                        sync_id,
+                        replace=mode in {"full", "range"},
+                    )
+                saved += written
+                processed += 1
+            except SyncCancelled:
+                raise
+            except Exception as exc:
+                failures += 1
+                self.log(sync_id, f"{batch_label} · {day}: {exc}")
+                logger.exception("Date %s failed", day)
+            self.update(
+                sync_id,
+                progress_step="saving",
+                progress_current=processed + failures,
+                progress_total=total,
+                records_saved=saved,
+                message=f"{batch_label} · saving dates ({processed + failures} of {total}) · saved {saved}",
+            )
+        return saved, processed, len(discovered), candidate_failures, failures
 
 
 def _friendly_sync_error(exc: Exception) -> str:
@@ -503,7 +480,14 @@ def _friendly_sync_error(exc: Exception) -> str:
     return text
 
 
-def _should_process(summary: dict, existing: dict | None, mode: str, date_from: str | None, date_to: str | None) -> bool:
+def _should_process(
+    summary: dict,
+    existing: dict | None,
+    mode: str,
+    date_from: str | None,
+    date_to: str | None,
+    stored_records: int = 0,
+) -> bool:
     if mode == "range":
         if date_from and summary["date"] < date_from:
             return False
@@ -527,7 +511,10 @@ def _should_process(summary: dict, existing: dict | None, mode: str, date_from: 
             return True
     old_log = existing.get("logbook_status") or None
     new_log = summary.get("logbook") or None
-    return old_log != new_log
+    if old_log != new_log:
+        return True
+    # The date table can be saved while the present-list names are still missing.
+    return stored_records == 0 and int(summary.get("present") or 0) > 0
 
 
 def _dates_not_on_portal(discovered: list[dict], date_from: str, date_to: str) -> list[str]:
@@ -679,13 +666,15 @@ def _persist_date(conn, batch_id: int, summary: dict, result, sync_id: int, repl
         "DELETE FROM reconciliation_issues WHERE attendance_date = ? AND resolved = 0",
         (summary["date"],),
     )
+    present_expected = int(summary.get("present") or 0)
+    detail_synced = 0 if present_expected > 0 and not result.records else 1
     conn.execute(
         """
         UPDATE attendance_dates
-        SET detail_synced = 1, portal_synced_at = ?
+        SET detail_synced = ?, portal_synced_at = ?
         WHERE batch_id = ? AND attendance_date = ?
         """,
-        (now, batch_id, summary["date"]),
+        (detail_synced, now, batch_id, summary["date"]),
     )
     return len(result.records)
 

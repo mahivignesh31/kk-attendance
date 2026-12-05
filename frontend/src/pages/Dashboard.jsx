@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, apiUrl } from "../api";
+import { PlannedFigure } from "../components/PlannedClassroomAttendance";
 import { longDate, percent, stamp } from "../utils";
 
 export default function Dashboard() {
@@ -67,6 +68,37 @@ export default function Dashboard() {
         <Card label="Total days" value={cards.verified_training_days} hint="Days class was held, Sundays left out" />
         <Card label="Last successful sync" value={cards.last_sync ? stamp(cards.last_sync.finished_at) : "Never"} hint={cards.last_sync?.message || "Portal not read yet"} />
         <Card label="Not yet verified" value={synced ? cards.not_verified : null} hint={synced ? "Eligible candidates without a reconciled row" : "Waiting for candidate-level sync"} />
+      </section>
+
+      <section className="rounded-2xl bg-white p-5 shadow-card">
+        <h2 className="font-semibold">Planned Classroom Attendance %</h2>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+          Each row shows the percentage, credited days out of the saved plan, and how many full days are left to reach {data.rules?.low_attendance_threshold ?? 75}%.
+        </p>
+        {data.batch.planned_classroom_days == null ? (
+          <p className="mt-4 text-sm text-slate-700">Planned classroom days not set.</p>
+        ) : (data.planned_attendance || []).length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">No candidates on this batch yet.</p>
+        ) : (
+          <div className="mt-4 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-slate-500">
+                <tr>
+                  <th className="py-2 font-medium">Candidate</th>
+                  <th className="py-2 font-medium">Planned Classroom Attendance %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...data.planned_attendance].sort((a, b) => a.name.localeCompare(b.name)).map((row) => (
+                  <tr key={row.id} className="border-t border-plum-50">
+                    <td className="py-2"><Link className="font-medium text-plum-800" to={`/candidates/${row.id}`}>{row.name}</Link></td>
+                    <td className="py-2"><PlannedFigure row={row} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 xl:grid-cols-2">
