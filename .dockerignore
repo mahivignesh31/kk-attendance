@@ -12,3 +12,11 @@ backend/data/sync.log
 backend/data/*.xlsx
 .git
 .DS_Store
+**/__pycache__/
+assessments/**/Practical_PDF/**/*.pdf
+!assessments/**/Practical_PDF/**/*_All_candidates.pdf
+assessments/kk-ongole/records/Monthly_Test_1_Word/
+assessments/kk-ongole/records/Monthly_Test_2_Excel/
+assessments/kk-ongole/records/Monthly_Test_3_PowerPoint/
+assessments/kk-ongole/records/Prefinal_Word/
+assessments/kk-ongole/records/Prefinal_Excel/
