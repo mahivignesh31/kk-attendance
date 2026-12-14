@@ -558,6 +558,24 @@ class PortalClient:
             time.sleep(0.4)
         raise PortalError("Login was not completed within 20 minutes. No attendance was changed on the portal.")
 
+    def fetch_candidate_attendance_details(self, pairs: list[tuple[str, str]]) -> list:
+        """Read the Candidate Attendance Report for many Candidate IDs at once.
+
+        Same request the form sends on Submit: candidateId and attendanceid.
+        """
+        from urllib.parse import urlencode
+
+        urls = []
+        for candidate_id, attendance_id in pairs:
+            query = urlencode(
+                {
+                    "candidateId": candidate_id,
+                    "attendanceid": attendance_id or "",
+                }
+            )
+            urls.append(f"{REPORT_API}candidateattendancedetailss?{query}")
+        return self._report_get_many(urls)
+
     def fetch_candidate_punches(self, candidate_id: str) -> tuple[list[dict], list[str]]:
         """Submit one KP Id and return every punch row for that person."""
         self._guard_candidate_session()

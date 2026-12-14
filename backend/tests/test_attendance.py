@@ -1573,6 +1573,24 @@ def test_report_api_rows_match_the_date_table():
     assert rows[0]["in_time"] == "09:05:00"
     assert rows[0]["out_time"] == "18:01:00"
 
+    from app.portal_parse import punches_from_candidate_details
+
+    punches = punches_from_candidate_details(
+        [
+            {
+                "candidateid": "2628756283",
+                "attendanceid": "12345678",
+                "batchregno": "BT26D023667",
+                "consumedate": "07-12-2026",
+                "intime": "08:54:08",
+                "outtime": "18:03:28",
+            }
+        ]
+    )
+    assert punches[0]["candidate_id"] == "2628756283"
+    assert punches[0]["attendance_id"] == "12345678"
+    assert punches[0]["attendance_date"] == "2026-12-07"
+
 
 def test_delete_batch_removes_its_candidates_and_leaves_other_batches(tmp_path, monkeypatch):
     pytest.importorskip("fastapi")

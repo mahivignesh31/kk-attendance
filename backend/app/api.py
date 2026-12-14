@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .auth import actor, bind_user, hash_password, public_account
@@ -1066,6 +1066,17 @@ def sync_start(body: SyncBody):
     return {"sync_id": sync_id, "batch_codes": batch_codes, "batch_count": len(batch_codes)}
 
 
+@router.post("/sync/candidate-details")
+def sync_candidate_details():
+    """Read every member on the open Candidate Attendance Report by Candidate ID."""
+    _require_admin()
+    try:
+        sync_id = manager.start_candidate_details()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"sync_id": sync_id}
+
+
 @router.post("/sync/cancel")
 def sync_cancel():
     _require_admin()
@@ -1263,3 +1274,459 @@ def export_low():
 
 def rules_preview(rules: dict) -> dict:
     return validate_rules(rules)
+
+
+_PAPER_LIST = (
+    ("fortnightly-1", "Fortnightly Test 1", "Cabling and the technician's role", "Fortnightly_Test_1"),
+    ("fortnightly-2", "Fortnightly Test 2", "Crimping, PoE and installation checks", "Fortnightly_Test_2"),
+    ("fortnightly-3", "Fortnightly Test 3", "CPE setup, Wi-Fi and basic tests", "Fortnightly_Test_3"),
+    ("monthly-1", "Monthly Test 1", "Broadband, networks and RJ45 termination", "Monthly_Test_1"),
+    ("monthly-2", "Monthly Test 2", "Configure CPE and prove the plan speed", "Monthly_Test_2"),
+    ("monthly-3", "Monthly Test 3", "Troubleshoot faults and record the result", "Monthly_Test_3"),
+    ("prefinal", "Pre-final Test", "Full trade, from survey to handover", "Prefinal_Test"),
+)
+_CENTRE_PAPERS = (
+    {
+        "batches": frozenset({"BT26D023667", "BT26D023863"}),
+        "centre_mark": "ONGOLE",
+        "folder": "kk-ongole",
+        "prefix": "KK_Ongole_Broadband",
+        "label": "KK Computers - Ongole",
+        "sanction": "SO26D021933",
+    },
+    {
+        "batches": frozenset({"BT26D023628", "BT26D024419"}),
+        "centre_mark": "DARSI",
+        "folder": "smse-darsi",
+        "prefix": "SMSE_Darsi_Broadband",
+        "label": "SMSE - Darsi",
+        "sanction": "SO26D021932",
+    },
+)
+
+
+def _paper_spec() -> dict | None:
+    """The open batch's own papers. Another centre's batch does not match."""
+    with read_conn() as conn:
+        context = load_context(conn)
+        code = ((context.get("batch") or {}).get("batch_code") or "").strip()
+        row = conn.execute(
+            """
+            SELECT tc.name AS centre_name, b.training_center
+            FROM batches b
+            LEFT JOIN training_centres tc ON tc.id = b.centre_id
+            WHERE b.batch_code = ?
+            """,
+            (code,),
+        ).fetchone()
+    centre = ""
+    if row is not None:
+        centre = f"{row['centre_name'] or ''} {row['training_center'] or ''}".upper()
+    for spec in _CENTRE_PAPERS:
+        if code in spec["batches"] and spec["centre_mark"] in centre:
+            return spec
+    return None
+
+
+def _ongole_papers_allowed() -> dict:
+    spec = _paper_spec()
+    if spec is None:
+        raise HTTPException(status_code=403, detail="These papers are only for this centre's broadband batches.")
+    return spec
+
+
+def _questions_dir() -> Path:
+    from .config import PROJECT_DIR
+
+    return PROJECT_DIR / "assessments" / "kk-ongole"
+
+
+def _assessment_dir() -> Path:
+    from .config import PROJECT_DIR
+
+    return PROJECT_DIR / "assessments" / _ongole_papers_allowed()["folder"]
+
+
+def _paper_filename(spec: dict, file_slug: str, kind: str = "paper") -> str:
+    stem = f"{spec['prefix']}_{file_slug}"
+    if kind == "key":
+        stem += "_Answer_Key"
+    return f"{stem}.pdf"
+
+
+@router.get("/assessments")
+def list_assessments():
+    """Question papers and trainer answer keys for the open broadband batch."""
+    spec = _ongole_papers_allowed()
+    folder = _assessment_dir()
+    papers = []
+    shown = {"fortnightly-1", "fortnightly-2", "monthly-1", "monthly-2", "prefinal"}
+    for slug, title, topic, file_slug in _PAPER_LIST:
+        if slug not in shown:
+            continue
+        filename = _paper_filename(spec, file_slug)
+        key_name = _paper_filename(spec, file_slug, "key")
+        papers.append(
+            {
+                "slug": slug,
+                "title": title,
+                "topic": topic,
+                "trade": "Broadband Technician (TEL/Q0102)",
+                "sanction_order": spec["sanction"],
+                "centre": spec["label"],
+                "paper_url": f"/api/assessments/{slug}",
+                "key_url": f"/api/assessments/{slug}?kind=key",
+                "ready": (folder / filename).is_file() and (folder / key_name).is_file(),
+            }
+        )
+    return {"papers": papers, "centre": spec["label"]}
+
+
+_PRACTICAL_TASKS = (
+    ("monthly-1-word", "Monthly 1", "Word", 12),
+    ("monthly-2-excel", "Monthly 2", "Excel", 12),
+    ("monthly-3-ppt", "Monthly 3", "PowerPoint", 10),
+    ("prefinal-word", "Pre-final", "Word", 6),
+    ("prefinal-excel", "Pre-final", "Excel", 6),
+)
+
+
+class PracticalMark(BaseModel):
+    candidate_id: int
+    task: str
+    marks: str = ""
+
+
+@router.get("/assessments/practical")
+def practical_sheet():
+    """Every candidate in the open batch, with a mark for each Office exercise."""
+    _ongole_papers_allowed()
+    with read_conn() as conn:
+        context = load_context(conn)
+        people = context["candidates"]
+        ids = [int(person["id"]) for person in people]
+        saved = {}
+        if ids:
+            marks = ",".join("?" for _ in ids)
+            rows = conn.execute(
+                f"SELECT candidate_pk, task, marks FROM practical_results WHERE candidate_pk IN ({marks})",
+                ids,
+            ).fetchall()
+            saved = {f"{row['candidate_pk']}:{row['task']}": row["marks"] for row in rows}
+    return {
+        "batch_code": (context["batch"] or {}).get("batch_code") or "",
+        "tasks": [
+            {"key": key, "test": test, "tool": tool, "max": maximum}
+            for key, test, tool, maximum in _PRACTICAL_TASKS
+        ],
+        "candidates": [
+            {
+                "id": int(person["id"]),
+                "name": person["name"],
+                "sr_no": person.get("sr_no"),
+                "pdf_url": (
+                    f"/api/assessments/practical/download?kind=practical-pdf&candidate_id={int(person['id'])}"
+                    if ((context.get("batch") or {}).get("batch_code") or "")
+                    in ("BT26D023667", "BT26D023863", "BT26D023628", "BT26D024419")
+                    else ""
+                ),
+            }
+            for person in people
+        ],
+        "marks": saved,
+    }
+
+
+@router.put("/assessments/practical")
+def save_practical_mark(body: PracticalMark):
+    """Save one candidate's mark for one Office exercise."""
+    _ongole_papers_allowed()
+    task = next((row for row in _PRACTICAL_TASKS if row[0] == body.task), None)
+    if task is None:
+        raise HTTPException(status_code=400, detail="That exercise is not on the sheet.")
+    text = (body.marks or "").strip()
+    if text:
+        try:
+            score = int(text)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Enter a whole number, or leave the box empty.") from exc
+        if score < 0 or score > task[3]:
+            raise HTTPException(status_code=400, detail=f"The mark must be from 0 to {task[3]}.")
+        text = str(score)
+    with transaction() as conn:
+        context = load_context(conn)
+        allowed = {int(person["id"]) for person in context["candidates"]}
+        if body.candidate_id not in allowed:
+            raise HTTPException(status_code=404, detail="That candidate is not in this batch.")
+        conn.execute(
+            """
+            INSERT INTO practical_results (candidate_pk, task, marks)
+            VALUES (?, ?, ?)
+            ON CONFLICT(candidate_pk, task) DO UPDATE SET marks = excluded.marks
+            """,
+            (body.candidate_id, body.task, text),
+        )
+    return {"ok": True, "marks": text}
+
+
+_RECORD_ORDER = ("monthly-1", "monthly-2", "monthly-3", "prefinal-word", "prefinal-excel")
+_RECORD_FILES = {
+    "monthly-1": ("monthly-1-word", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "monthly-2": ("monthly-2-excel", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    "monthly-3": ("monthly-3-ppt", "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    "prefinal-word": ("prefinal-word", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "prefinal-excel": ("prefinal-excel", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+}
+_records_module_cache = None
+
+
+def _records_module():
+    global _records_module_cache
+    if _records_module_cache is None:
+        import importlib.util
+
+        path = _questions_dir() / "build_practical_records.py"
+        spec = importlib.util.spec_from_file_location("kk_practical_records", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _records_module_cache = module
+    return _records_module_cache
+
+
+def _batch_people(context: dict) -> tuple[str, list[dict]]:
+    """Candidates in the open batch, numbered the same way as the record files."""
+    batch = (context.get("batch") or {}).get("batch_code") or ""
+    module = _records_module()
+    spec = _paper_spec()
+    if spec is None or batch not in spec["batches"]:
+        return batch, []
+    rows = list(context["candidates"])
+    rows.sort(key=lambda row: ((row.get("name") or "").casefold(), str(row.get("candidate_id") or "")))
+    start, end = module.BATCH_DATES.get(batch, ("", ""))
+    people = []
+    for serial, row in enumerate(rows, 1):
+        if not row.get("candidate_id") or not (row.get("name") or "").strip():
+            continue
+        people.append(
+            {
+                "pk": int(row["id"]),
+                "id": str(row["candidate_id"]),
+                "name": row["name"].strip(),
+                "batch": batch,
+                "serial": serial,
+                "start": start,
+                "end": end,
+            }
+        )
+    return batch, people
+
+
+def _record_path(module, person: dict, key: str) -> Path:
+    if person.get("batch") not in module.BATCHES:
+        raise HTTPException(status_code=404, detail="That practical record is not on this computer yet.")
+    spec = module.ASSESSMENTS[key]
+    folder = (module.OUT / spec["folder"]).resolve()
+    if spec["kind"] == "excel":
+        path = (folder / spec["file"]).resolve()
+    else:
+        suffix = _RECORD_FILES[key][1]
+        path = (folder / f"{module.file_stem(person)}.{suffix}").resolve()
+    if not path.is_relative_to(module.OUT.resolve()) or not path.is_file():
+        raise HTTPException(status_code=404, detail="That practical record is not on this computer yet.")
+    return path
+
+
+@router.get("/assessments/practical/record/{candidate_id}")
+def practical_record(candidate_id: int):
+    """One candidate's practical pages, for the open batch."""
+    _ongole_papers_allowed()
+    with read_conn() as conn:
+        context = load_context(conn)
+    module = _records_module()
+    batch, people = _batch_people(context)
+    person = next((row for row in people if row["pk"] == candidate_id), None)
+    if person is None:
+        if _paper_spec() is None:
+            raise HTTPException(status_code=404, detail="Practical records are prepared for this centre's broadband batches.")
+        raise HTTPException(status_code=404, detail="That candidate is not in this batch.")
+    used: set[str] = set()
+    for row in people:
+        row["tab"] = module.tab_name(row, used)
+    parts = []
+    for key in _RECORD_ORDER:
+        spec = module.ASSESSMENTS[key]
+        download_key = _RECORD_FILES[key][0]
+        part = module.describe(spec, person)
+        part["key"] = key
+        part["download_url"] = f"/api/assessments/practical/download?kind={download_key}&candidate_id={person['pk']}"
+        part["ready"] = True
+        try:
+            _record_path(module, person, key)
+        except HTTPException:
+            part["ready"] = False
+        if spec["kind"] == "excel":
+            part["tab"] = person["tab"]
+        parts.append(part)
+    return {
+        "id": person["pk"],
+        "candidate_id": person["id"],
+        "name": person["name"],
+        "batch": person["batch"],
+        "serial": person["serial"],
+        "start": person["start"],
+        "end": person["end"],
+        "parts": parts,
+    }
+
+
+@router.get("/assessments/practical/download")
+def download_practical_record(kind: str, candidate_id: int = 0, test: str = ""):
+    """Download one candidate's practical PDF, the whole batch, or a Word, Excel, or PowerPoint record."""
+    _ongole_papers_allowed()
+    if kind in {"practical-pdf", "practical-pdf-all"}:
+        with read_conn() as conn:
+            context = load_context(conn)
+        module = _records_module()
+        if test not in module.PDF_TESTS:
+            raise HTTPException(status_code=404, detail="That practical paper is not on this computer yet.")
+        records_root = (_assessment_dir() / "records").resolve()
+        folder = (records_root / "Practical_PDF" / test).resolve()
+        if kind == "practical-pdf-all":
+            batch = (context.get("batch") or {}).get("batch_code") or ""
+            spec = _paper_spec()
+            if spec is None or batch not in spec["batches"]:
+                raise HTTPException(status_code=404, detail="Practical papers are prepared for this centre's broadband batches.")
+            path = (folder / f"{batch}_All_candidates.pdf").resolve()
+        else:
+            _batch, people = _batch_people(context)
+            person = next((row for row in people if row["pk"] == candidate_id), None)
+            if person is None:
+                raise HTTPException(status_code=404, detail="That candidate is not in this batch.")
+            path = (folder / f"{module.file_stem(person)}.pdf").resolve()
+        if not path.is_relative_to(records_root) or not path.is_file():
+            raise HTTPException(status_code=404, detail="That practical PDF is not on this computer yet.")
+        return FileResponse(path, media_type="application/pdf", filename=path.name, content_disposition_type="inline")
+    key = next((item for item, meta in _RECORD_FILES.items() if meta[0] == kind), None)
+    if key is None:
+        raise HTTPException(status_code=404, detail="That practical record is not on this computer yet.")
+    with read_conn() as conn:
+        context = load_context(conn)
+    module = _records_module()
+    _batch, people = _batch_people(context)
+    person = next((row for row in people if row["pk"] == candidate_id), None)
+    if person is None:
+        raise HTTPException(status_code=404, detail="That candidate is not in this batch.")
+    path = _record_path(module, person, key)
+    return FileResponse(path, media_type=_RECORD_FILES[key][2], filename=path.name)
+
+
+def _papers_module():
+    import sys
+
+    folder = str(_questions_dir())
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import render_papers
+
+    return render_papers
+
+
+class QuestionUpdate(BaseModel):
+    section: str
+    number: int
+    question: str
+    options: list[str] = []
+    answer: str = ""
+    points: list[str] = []
+
+
+@router.get("/assessments/figures/{name}")
+def assessment_figure(name: str):
+    """One identification figure used on the monthly and pre-final papers."""
+    _ongole_papers_allowed()
+    if "/" in name or "\\" in name or not name.endswith(".png"):
+        raise HTTPException(status_code=404, detail="That figure was not found.")
+    path = (_questions_dir() / "figures" / name).resolve()
+    root = (_questions_dir() / "figures").resolve()
+    if not str(path).startswith(str(root)) or not path.is_file():
+        raise HTTPException(status_code=404, detail="That figure was not found.")
+    return FileResponse(path, media_type="image/png", filename=name)
+
+
+@router.get("/assessments/{slug}/questions")
+def assessment_questions(slug: str):
+    """One paper's questions, so a particular question can be edited."""
+    _ongole_papers_allowed()
+    if not any(row[0] == slug for row in _PAPER_LIST):
+        raise HTTPException(status_code=404, detail="That paper was not found.")
+    bank = _papers_module().load_bank()
+    row = bank.get(slug)
+    if row is None:
+        raise HTTPException(status_code=404, detail="That paper was not found.")
+    return row
+
+
+@router.put("/assessments/{slug}/questions")
+def assessment_update_question(slug: str, body: QuestionUpdate):
+    """Change one question and reprint that paper and its answer key."""
+    _ongole_papers_allowed()
+    if not any(row[0] == slug for row in _PAPER_LIST):
+        raise HTTPException(status_code=404, detail="That paper was not found.")
+    try:
+        row = _papers_module().update_question(
+            slug,
+            body.section,
+            body.number,
+            body.question,
+            body.options,
+            body.answer,
+            body.points,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="That paper was not found.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _reprint_darsi(slug)
+    return row
+
+
+def _reprint_darsi(slug: str) -> None:
+    """Keep the Darsi copies of this paper on the same questions as the shared bank."""
+    from .config import PROJECT_DIR
+
+    folder = PROJECT_DIR / "assessments" / "smse-darsi"
+    if not folder.exists():
+        return
+    module = _papers_module()
+    row = module.load_bank().get(slug)
+    if row is None:
+        return
+    saved = (module.ORG, module.SANCTION, module.LOGO)
+    module.ORG = "SMSE - DARSI"
+    module.SANCTION = "SO26D021932"
+    module.LOGO = folder / "logos.png"
+    try:
+        module.build_one(module.paper_internal(row), dest=folder, prefix="SMSE_Darsi_Broadband")
+    finally:
+        module.ORG, module.SANCTION, module.LOGO = saved
+
+
+@router.get("/assessments/{slug}")
+def assessment_file(slug: str, kind: str = "paper"):
+    spec = _ongole_papers_allowed()
+    match = next((row for row in _PAPER_LIST if row[0] == slug), None)
+    if match is None:
+        raise HTTPException(status_code=404, detail="That paper was not found.")
+    if kind not in {"paper", "key"}:
+        raise HTTPException(status_code=404, detail="That paper was not found.")
+    filename = _paper_filename(spec, match[3], kind)
+    path = (_assessment_dir() / filename).resolve()
+    root = _assessment_dir().resolve()
+    if not str(path).startswith(str(root)) or not path.is_file():
+        raise HTTPException(status_code=404, detail="That file is not on this computer yet.")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=filename,
+        content_disposition_type="inline",
+    )

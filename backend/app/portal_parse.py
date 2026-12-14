@@ -404,6 +404,51 @@ def summaries_from_report_api(rows: list[dict]) -> tuple[list[dict], list[str]]:
     return parsed, warnings
 
 
+def punches_from_candidate_details(rows: list[dict]) -> list[dict]:
+    """Map candidateattendancedetailss rows onto punch rows.
+
+    The Candidate Attendance Report form returns one row per in/out for the
+    Candidate ID (or Attendance ID) that was submitted.
+    """
+
+    def first(row: dict, *keys: str) -> str:
+        for key in keys:
+            text = clean_text(row.get(key))
+            if text:
+                return text
+        return ""
+
+    punches = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        day = (
+            parse_date(first(row, "consumedate", "consume_date", "logdate", "log_date"))
+            or parse_date(first(row, "intime", "in_time"))
+        )
+        in_time = first(row, "intime", "in_time", "IN_TIME") or None
+        out_time = first(row, "outtime", "out_time", "OUT_TIME") or None
+        if day is None and not in_time and not out_time:
+            continue
+        punches.append(
+            {
+                "candidate_id": clean_id(first(row, "candidateid", "candidateId", "candidate_id", "org_emp_code")),
+                "attendance_id": clean_id(first(row, "attendanceid", "attendanceId", "attendance_id", "emp_id")) or None,
+                "name": first(row, "candidatename", "candidate_name", "candidateName", "name"),
+                "batch_reg_no": first(row, "batchregno", "batch_reg_no", "batchRegNo") or None,
+                "attendance_date": day.isoformat() if day else None,
+                "portal_attendance_date": first(row, "consumedate", "logdate") or None,
+                "in_time": in_time,
+                "out_time": out_time,
+                "in_invalid": False,
+                "out_invalid": False,
+                "in_device_id": first(row, "indeviceid", "in_device_id") or None,
+                "out_device_id": first(row, "outdeviceid", "out_device_id") or None,
+            }
+        )
+    return punches
+
+
 def present_rows_from_report_api(rows: list[dict], day_iso: str) -> list[dict]:
     """Map getPresentCandidates rows onto reconcile detail rows."""
 

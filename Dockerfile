@@ -36,6 +36,7 @@ RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
 COPY backend /app/backend
 COPY frontend /app/frontend
+COPY assessments /app/assessments
 COPY deploy /app/deploy
 COPY scripts/start-online.sh /app/scripts/start-online.sh
 RUN chmod +x /app/scripts/start-online.sh

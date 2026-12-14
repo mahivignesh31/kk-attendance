@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
-import { Building2, Grid3X3, LayoutDashboard, LogOut, Menu, RefreshCw, Settings, Users, X } from "lucide-react";
+import { Building2, ClipboardList, Grid3X3, LayoutDashboard, LogOut, Menu, RefreshCw, Settings, Users, X } from "lucide-react";
 import { api } from "../api";
 
 const LINKS = [
@@ -8,6 +8,7 @@ const LINKS = [
   ["/centres", "Training Centres", Building2],
   ["/matrix", "Attendance", Grid3X3],
   ["/candidates", "Candidates", Users],
+  ["/assessments", "Assessments", ClipboardList],
   ["/sync", "Sync Attendance", RefreshCw],
   ["/settings", "Settings", Settings],
 ];
@@ -88,9 +89,19 @@ export default function Layout({ onSignedOut }) {
   })();
   const headerBatches = boot?.batches || [];
   // Centres view reports only — no Settings, Centres admin list, or Sync.
-  const links = centreLogin
+  const openBatch = boot?.batch?.batch_code || "";
+  const openCentre = `${boot?.active_centre?.name || ""} ${boot?.batch?.training_center || ""} ${boot?.user?.centre_name || ""}`;
+  const ongolePapers =
+    (openBatch === "BT26D023667" || openBatch === "BT26D023863") &&
+    /ongole/i.test(openCentre);
+  const darsiPapers =
+    (openBatch === "BT26D023628" || openBatch === "BT26D024419") &&
+    /darsi/i.test(openCentre);
+  const centrePapers = ongolePapers || darsiPapers;
+  const links = (centreLogin
     ? LINKS.filter(([to]) => to !== "/settings" && to !== "/centres" && to !== "/sync")
-    : LINKS;
+    : LINKS
+  ).filter(([to]) => to !== "/assessments" || centrePapers);
 
   return (
     <div className="min-h-screen bg-plum-50 text-ink">

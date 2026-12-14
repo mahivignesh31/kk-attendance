@@ -9,6 +9,7 @@ import Candidates from "./pages/Candidates";
 import CandidateProfile from "./pages/CandidateProfile";
 import SyncPage from "./pages/SyncPage";
 import Settings from "./pages/Settings";
+import Assessments from "./pages/Assessments";
 import Login from "./pages/Login";
 import { api } from "./api";
 
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="candidates" element={<Candidates />} />
         <Route path="candidates/:id" element={<CandidateProfile />} />
         <Route path="sync" element={<SyncPage />} />
+        <Route path="assessments" element={<Assessments />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

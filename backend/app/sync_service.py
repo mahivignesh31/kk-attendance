@@ -91,6 +91,15 @@ class SyncManager:
                 except Exception:
                     logger.exception("Could not open the Chromium live window")
                 continue
+            if job and job[0] == "__candidate_details__":
+                try:
+                    self._refresh_candidate_details(int(job[1]))
+                except Exception:
+                    logger.exception("Candidate ID refresh %s failed outside the handler", job[1])
+                finally:
+                    with self._lock:
+                        self._busy = False
+                continue
             sync_id, mode, date_from, date_to, batch_codes = job
             try:
                 self._run(sync_id, mode, date_from, date_to, batch_codes)
@@ -103,6 +112,35 @@ class SyncManager:
     def request_open_live_window(self) -> None:
         """Queue Chromium open on the Playwright browser thread (never from a request thread)."""
         self._jobs.put(("__open_live__", None, None, None, None))
+
+    def start_candidate_details(self) -> int:
+        """Read every member on the Candidate Attendance Report by Candidate ID."""
+        with self._lock:
+            if self._busy:
+                raise RuntimeError("A sync is already running.")
+            self._busy = True
+        self.cancel_event.clear()
+        self.login_event.clear()
+        try:
+            with transaction() as conn:
+                cursor = conn.execute(
+                    """
+                    INSERT INTO sync_history (
+                        started_at, status, mode, progress_step, message
+                    ) VALUES (?, 'running', 'candidate_ids', 'connecting', ?)
+                    """,
+                    (
+                        now_iso(),
+                        "Opening the Candidate Attendance Report for every member",
+                    ),
+                )
+                sync_id = int(cursor.lastrowid)
+            self._jobs.put(("__candidate_details__", sync_id, None, None, None))
+        except Exception:
+            with self._lock:
+                self._busy = False
+            raise
+        return sync_id
 
     def cancel(self) -> None:
         self.cancel_event.set()
@@ -150,6 +188,154 @@ class SyncManager:
             current = conn.execute("SELECT error_log FROM sync_history WHERE id = ?", (sync_id,)).fetchone()
             text = ((current["error_log"] or "") + "\n" + message).strip()
             conn.execute("UPDATE sync_history SET error_log = ? WHERE id = ?", (text[-30000:], sync_id))
+
+    def _refresh_candidate_details(self, sync_id: int) -> None:
+        """Submit every member's Candidate ID on the Candidate Attendance Report."""
+        from collections import defaultdict
+
+        from .calculator import validate_rules
+        from .candidate_sync import reconcile_punch_date
+        from .config import PORTAL_CANDIDATE_DETAILS_URL
+        from .db import get_json
+        from .matching import clean_id
+        from .portal_parse import punches_from_candidate_details
+        from .reporting import recalculate_all
+
+        saved = 0
+        id_updates = 0
+        failed = 0
+        try:
+            self.portal.sync_id = sync_id
+            self.update(sync_id, status="running", progress_step="connecting", message="Opening Candidate Attendance Report")
+            if not self.portal.alive():
+                self.portal.open_browser()
+            try:
+                href = self.portal.page.evaluate("() => location.href") or ""
+            except Exception:
+                href = ""
+            if "kaushal.dord.gov.in" not in href:
+                self.portal._goto(PORTAL_CANDIDATE_DETAILS_URL)
+                self.portal._wait_for_app()
+            if not self.portal._login_ready():
+                self.portal._wait_for_manual_login()
+
+            with transaction() as conn:
+                rules = validate_rules(get_json(conn, "rules") or {})
+                candidates = [
+                    dict(row)
+                    for row in conn.execute(
+                        """
+                        SELECT * FROM candidates
+                        ORDER BY batch_registration_number, sr_no, id
+                        """
+                    )
+                ]
+                batch_ids = {
+                    row["batch_code"]: row["id"]
+                    for row in conn.execute("SELECT id, batch_code FROM batches")
+                }
+            total = len(candidates)
+            self.update(
+                sync_id,
+                status="running",
+                progress_step="extracting_records",
+                progress_current=0,
+                progress_total=total,
+                message=f"Reading Candidate IDs for {total} members",
+            )
+            if total == 0:
+                raise PortalError("No candidates are stored yet.")
+
+            step = 8
+            for offset in range(0, total, step):
+                if self.cancel_event.is_set():
+                    raise SyncCancelled("Sync cancelled by the administrator.")
+                group = candidates[offset : offset + step]
+                pairs = [
+                    (clean_id(item.get("candidate_id")), clean_id(item.get("attendance_id")))
+                    for item in group
+                ]
+                payloads = self.portal.fetch_candidate_attendance_details(pairs)
+                with transaction() as conn:
+                    for candidate, payload in zip(group, payloads):
+                        rows, problem = _detail_list(payload)
+                        if problem:
+                            failed += 1
+                            self.log(sync_id, f"{candidate.get('candidate_id')}: {problem}")
+                            continue
+                        punches = punches_from_candidate_details(rows)
+                        if _store_portal_ids(conn, candidate, punches):
+                            id_updates += 1
+                        batch_id = candidate.get("batch_id") or batch_ids.get(candidate.get("batch_registration_number"))
+                        if not batch_id or not punches:
+                            continue
+                        by_day: dict[str, list[dict]] = defaultdict(list)
+                        for punch in punches:
+                            day = punch.get("attendance_date")
+                            if day:
+                                by_day[day].append(punch)
+                        for day, day_punches in by_day.items():
+                            _summary, result = reconcile_punch_date(
+                                attendance_day=parse_date(day),
+                                day_punches=day_punches,
+                                candidates=[candidate],
+                                rules=rules,
+                            )
+                            saved += _persist_date(
+                                conn,
+                                int(batch_id),
+                                _summary,
+                                result,
+                                sync_id,
+                                replace=False,
+                                mark_date_synced=False,
+                            )
+                done = min(offset + step, total)
+                self.update(
+                    sync_id,
+                    progress_current=done,
+                    progress_total=total,
+                    records_saved=saved,
+                    message=f"Candidate IDs {done} of {total} · updated {id_updates} · saved {saved} attendance rows",
+                )
+
+            with transaction() as conn:
+                recalculate_all(conn, rules)
+            self.update(
+                sync_id,
+                status="completed",
+                finished_at=now_iso(),
+                progress_step="completed",
+                progress_current=total,
+                progress_total=total,
+                records_saved=saved,
+                message=(
+                    f"Updated {id_updates} member IDs from the Candidate Attendance Report. "
+                    f"Saved {saved} attendance rows."
+                    + (f" {failed} could not be read." if failed else "")
+                ),
+            )
+        except SyncCancelled:
+            self.update(
+                sync_id,
+                status="cancelled",
+                finished_at=now_iso(),
+                progress_step="cancelled",
+                records_saved=saved,
+                message=f"Stopped. Updated {id_updates} member IDs and saved {saved} attendance rows.",
+            )
+        except Exception as exc:
+            logger.exception("Candidate ID refresh %s failed", sync_id)
+            message = _friendly_sync_error(exc)
+            self.log(sync_id, message)
+            self.update(
+                sync_id,
+                status="failed",
+                finished_at=now_iso(),
+                progress_step="failed",
+                records_saved=saved,
+                message=f"Candidate ID update failed: {message}",
+            )
 
     def _run(
         self,
@@ -472,6 +658,59 @@ class SyncManager:
         return saved, processed, len(discovered), candidate_failures, failures
 
 
+def _detail_list(payload: object) -> tuple[list[dict], str | None]:
+    if not isinstance(payload, dict):
+        return [], "Kaushal returned an unreadable response."
+    status = payload.get("status")
+    if status in (401, 403):
+        raise PortalError("Kaushal session expired. Sign in again in Chrome, then run this again.")
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        return [], "Kaushal did not return attendance rows."
+    code = data.get("responseCode")
+    wrapped = data.get("wrappedList")
+    if code not in (200, "200", None):
+        message = data.get("errorMsg") or data.get("responseDesc") or f"response {code}"
+        return [], str(message)
+    if not isinstance(wrapped, list):
+        return [], None
+    return [row for row in wrapped if isinstance(row, dict)], None
+
+
+def _store_portal_ids(conn, candidate: dict, punches: list[dict]) -> bool:
+    from .matching import clean_id
+
+    portal_cid = ""
+    portal_aid = ""
+    for punch in punches:
+        if punch.get("candidate_id"):
+            portal_cid = punch["candidate_id"]
+        if punch.get("attendance_id"):
+            portal_aid = punch["attendance_id"]
+    changed = False
+    local_cid = clean_id(candidate.get("candidate_id"))
+    if portal_cid and portal_cid != local_cid:
+        taken = conn.execute(
+            "SELECT id FROM candidates WHERE candidate_id = ? AND id != ?",
+            (portal_cid, candidate["id"]),
+        ).fetchone()
+        if taken is None:
+            conn.execute("UPDATE candidates SET candidate_id = ? WHERE id = ?", (portal_cid, candidate["id"]))
+            candidate["candidate_id"] = portal_cid
+            changed = True
+    local_aid = clean_id(candidate.get("attendance_id"))
+    if portal_aid and portal_aid != local_aid:
+        taken = conn.execute(
+            "SELECT id FROM candidates WHERE attendance_id = ? AND id != ?",
+            (portal_aid, candidate["id"]),
+        ).fetchone()
+        if taken is None:
+            conn.execute("UPDATE candidates SET attendance_id = ? WHERE id = ?", (portal_aid, candidate["id"]))
+            candidate["attendance_id"] = portal_aid
+            changed = True
+    return changed
+
+
 def _friendly_sync_error(exc: Exception) -> str:
     text = str(exc)
     lowered = text.lower()
@@ -568,7 +807,15 @@ def _upsert_summary(conn, batch_id: int, row: dict) -> None:
     )
 
 
-def _persist_date(conn, batch_id: int, summary: dict, result, sync_id: int, replace: bool) -> int:
+def _persist_date(
+    conn,
+    batch_id: int,
+    summary: dict,
+    result,
+    sync_id: int,
+    replace: bool,
+    mark_date_synced: bool = True,
+) -> int:
     unmatched = any(issue.issue_type == "unmatched_portal_candidate" for issue in result.issues)
     complete = bool(result.complete) and not unmatched
     if replace and complete:
@@ -662,20 +909,21 @@ def _persist_date(conn, batch_id: int, summary: dict, result, sync_id: int, repl
                     1 if session.invalid else 0,
                 ),
             )
-    conn.execute(
-        "DELETE FROM reconciliation_issues WHERE attendance_date = ? AND resolved = 0",
-        (summary["date"],),
-    )
-    present_expected = int(summary.get("present") or 0)
-    detail_synced = 0 if present_expected > 0 and not result.records else 1
-    conn.execute(
-        """
-        UPDATE attendance_dates
-        SET detail_synced = ?, portal_synced_at = ?
-        WHERE batch_id = ? AND attendance_date = ?
-        """,
-        (detail_synced, now, batch_id, summary["date"]),
-    )
+    if mark_date_synced:
+        conn.execute(
+            "DELETE FROM reconciliation_issues WHERE attendance_date = ? AND resolved = 0",
+            (summary["date"],),
+        )
+        present_expected = int(summary.get("present") or 0)
+        detail_synced = 0 if present_expected > 0 and not result.records else 1
+        conn.execute(
+            """
+            UPDATE attendance_dates
+            SET detail_synced = ?, portal_synced_at = ?
+            WHERE batch_id = ? AND attendance_date = ?
+            """,
+            (detail_synced, now, batch_id, summary["date"]),
+        )
     return len(result.records)
 
 

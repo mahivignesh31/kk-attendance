@@ -128,6 +128,13 @@ CREATE TABLE IF NOT EXISTS sync_history (
     error_log TEXT
 );
 
+CREATE TABLE IF NOT EXISTS practical_results (
+    candidate_pk INTEGER NOT NULL REFERENCES candidates(id),
+    task TEXT NOT NULL,
+    marks TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (candidate_pk, task)
+);
+
 CREATE TABLE IF NOT EXISTS reconciliation_issues (
     id INTEGER PRIMARY KEY,
     sync_id INTEGER,
