@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, FileText, KeyRound, Pencil, X } from "lucide-react";
+import { ClipboardList, FileText, KeyRound, X } from "lucide-react";
 import { api, apiUrl } from "../api";
 
 const SECTIONS = [
@@ -171,39 +171,12 @@ function PictureBoard({ items, marksEach, hints = [], showAnswers = true }) {
   );
 }
 
-function blankDraft(section, item) {
-  if (section === "it_true_false") {
-    return {
-      question: item?.question || "",
-      options: ["True", "False"],
-      answer: item?.answer === "False" ? "False" : "True",
-      points: [""],
-    };
-  }
-  if (WRITTEN_SECTIONS.has(section)) {
-    return {
-      question: item?.question || "",
-      options: ["", "", "", ""],
-      answer: "A",
-      points: item?.points?.length ? [...item.points] : [""],
-    };
-  }
-  return {
-    question: item?.question || "",
-    options: item?.options?.length === 4 ? [...item.options] : ["", "", "", ""],
-    answer: item?.answer || "A",
-    points: [""],
-  };
-}
-
-
 export default function Assessments() {
   const [papers, setPapers] = useState([]);
   const [centreLabel, setCentreLabel] = useState("Assessment papers");
   const [error, setError] = useState("");
   const [view, setView] = useState(null);
   const [reader, setReader] = useState(null);
-  const [editor, setEditor] = useState(null);
   const sheetRef = useRef(null);
   const paperRef = useRef(null);
 
@@ -232,66 +205,6 @@ export default function Assessments() {
     api(`/api/assessments/${paper.slug}/questions`)
       .then((row) => setReader({ slug: paper.slug, title: paper.title, row, showAnswers }))
       .catch((err) => setError(err.message));
-  }
-
-  function openEditor(paper) {
-    setError("");
-    api(`/api/assessments/${paper.slug}/questions`)
-      .then((row) => {
-        const section = "domain_mcq";
-        setEditor({
-          slug: paper.slug,
-          title: paper.title,
-          row,
-          section,
-          number: 1,
-          draft: blankDraft(section, row[section][0]),
-          saving: false,
-          saved: "",
-        });
-      })
-      .catch((err) => setError(err.message));
-  }
-
-  function pick(section, number) {
-    const item = editor.row[section][number - 1];
-    setEditor({ ...editor, section, number, draft: blankDraft(section, item), saved: "" });
-  }
-
-  function setDraft(patch) {
-    setEditor({ ...editor, draft: { ...editor.draft, ...patch }, saved: "" });
-  }
-
-  async function saveQuestion() {
-    setEditor({ ...editor, saving: true, saved: "" });
-    setError("");
-    try {
-      const row = await api(`/api/assessments/${editor.slug}/questions`, {
-        method: "PUT",
-        body: JSON.stringify({
-          section: editor.section,
-          number: editor.number,
-          question: editor.draft.question,
-          options: editor.draft.options,
-          answer: editor.draft.answer,
-          points: editor.draft.points,
-        }),
-      });
-      const stamp = Date.now();
-      setEditor({
-        ...editor,
-        row,
-        saving: false,
-        saved: "Saved. The question paper and answer key now use this wording.",
-      });
-      setReader((current) => (current && current.slug === editor.slug ? { ...current, row } : current));
-      setView((current) =>
-        current && current.slug === editor.slug ? { ...current, stamp } : current
-      );
-    } catch (err) {
-      setEditor({ ...editor, saving: false });
-      setError(err.message);
-    }
   }
 
   const fileUrl = view
@@ -359,13 +272,6 @@ export default function Assessments() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-ink"
                 >
                   <KeyRound size={15} /> Answer key
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEditor(paper)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-ink"
-                >
-                  <Pencil size={15} /> Change a question
                 </button>
               </div>
             </div>
@@ -504,137 +410,6 @@ export default function Assessments() {
           </article>
         ))}
       </div>
-
-      {editor && (
-        <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-ink">Change one question · {editor.title}</h2>
-              <p className="mt-1 text-sm text-ink-soft">Pick the section and number, edit that question, then save.</p>
-            </div>
-            <button type="button" onClick={() => setEditor(null)} className="text-ink-soft" aria-label="Close editor">
-              <X size={18} />
-            </button>
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm text-ink-soft">
-              Section
-              <select
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-ink"
-                value={editor.section}
-                onChange={(event) => pick(event.target.value, 1)}
-              >
-                {SECTIONS.filter(([id]) => (editor.row[id] || []).length).map(([id, label]) => (
-                  <option key={id} value={id}>{label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm text-ink-soft">
-              Question number
-              <select
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-ink"
-                value={editor.number}
-                onChange={(event) => pick(editor.section, Number(event.target.value))}
-              >
-                {editor.row[editor.section].map((_, index) => (
-                  <option key={index + 1} value={index + 1}>{index + 1}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="mt-3 block text-sm text-ink-soft">
-            Question
-            <textarea
-              className="mt-1 min-h-24 w-full rounded-lg border border-line px-3 py-2 text-ink"
-              value={editor.draft.question}
-              onChange={(event) => setDraft({ question: event.target.value })}
-            />
-          </label>
-          {PICTURE_SECTIONS.has(editor.section) && editor.row[editor.section][editor.number - 1]?.image && (
-            <img
-              src={apiUrl(`/api/assessments/figures/${editor.row[editor.section][editor.number - 1].image}?v=2`)}
-              alt=""
-              className="mt-3 h-40 w-auto rounded-lg border border-line bg-white"
-            />
-          )}
-          {editor.section === "it_true_false" ? (
-            <div className="mt-3 flex gap-4 text-sm text-ink">
-              {["True", "False"].map((choice) => (
-                <label key={choice} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="true-false"
-                    checked={editor.draft.answer === choice}
-                    onChange={() => setDraft({ answer: choice })}
-                  />
-                  {choice}
-                </label>
-              ))}
-            </div>
-          ) : WRITTEN_SECTIONS.has(editor.section) ? (
-            <div className="mt-3 space-y-2">
-              <p className="text-sm text-ink-soft">Points the trainer looks for</p>
-              {editor.draft.points.map((point, index) => (
-                <input
-                  key={index}
-                  className="w-full rounded-lg border border-line px-3 py-2 text-sm text-ink"
-                  value={point}
-                  onChange={(event) => {
-                    const points = [...editor.draft.points];
-                    points[index] = event.target.value;
-                    setDraft({ points });
-                  }}
-                />
-              ))}
-              <button
-                type="button"
-                className="text-sm font-semibold text-plum-700"
-                onClick={() => setDraft({ points: [...editor.draft.points, ""] })}
-              >
-                Add a point
-              </button>
-            </div>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {editor.draft.options.map((option, index) => {
-                const letter = "ABCD"[index];
-                return (
-                  <label key={letter} className="flex items-center gap-2 text-sm text-ink">
-                    <input
-                      type="radio"
-                      name="correct"
-                      checked={editor.draft.answer === letter}
-                      onChange={() => setDraft({ answer: letter })}
-                    />
-                    <span className="w-4 font-semibold">{letter}</span>
-                    <input
-                      className="w-full rounded-lg border border-line px-3 py-2"
-                      value={option}
-                      onChange={(event) => {
-                        const options = [...editor.draft.options];
-                        options[index] = event.target.value;
-                        setDraft({ options });
-                      }}
-                    />
-                  </label>
-                );
-              })}
-              <p className="text-xs text-ink-soft">The selected letter is the correct answer on the key.</p>
-            </div>
-          )}
-          <div className="mt-4 flex items-center gap-3">
-            <button
-              type="button"
-              disabled={editor.saving}
-              onClick={saveQuestion}
-              className="rounded-lg bg-plum-700 px-4 py-2 text-sm font-semibold text-white hover:bg-plum-800 disabled:opacity-60"
-            >
-              {editor.saving ? "Saving…" : "Save this question"}
-            </button>
-            {editor.saved && <p className="text-sm text-emerald-700">{editor.saved}</p>}
-          </div>
-        </section>
-      )}
 
       {view && (
         <section ref={paperRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-white shadow-card">
