@@ -3,8 +3,8 @@ import { ClipboardList, FileText, KeyRound, Pencil, X } from "lucide-react";
 import { api, apiUrl } from "../api";
 
 const SECTIONS = [
-  ["domain_pictures", "Broadband picture identification"],
-  ["domain_practical", "Broadband practical"],
+  ["domain_pictures", "Domain picture identification"],
+  ["domain_practical", "Domain practical"],
   ["domain_desc", "Part A written"],
   ["domain_mcq", "Domain MCQs"],
   ["soft", "Soft skills"],
@@ -40,13 +40,9 @@ const PRACTICAL_SHEETS = {
     },
     it: [
       {
-        note: "The IT practical is a different table. Each candidate fills it separately.",
-        headers: ["Write in Word", "Your answer"],
-        rows: [
-          ["Heading", ""],
-          ["Eight T568B colours, in order", ""],
-          ["How you tested the lead", ""],
-        ],
+        note: "Word application. Use the names, course, fee and duration on your own practical paper.",
+        headers: ["Name", "Course", "Fee", "Duration"],
+        rows: [["", "", "", ""]],
       },
     ],
   },
@@ -64,14 +60,9 @@ const PRACTICAL_SHEETS = {
     },
     it: [
       {
-        note: "The IT practical is a different table. Each candidate fills the Excel grid separately.",
-        headers: ["Check", "Download Mbps", "Upload Mbps"],
-        rows: [
-          ["Plan", "", ""],
-          ["Wired test", "", ""],
-          ["Wi-Fi test", "", ""],
-          ["SUM of the download column", "", ""],
-        ],
+        note: "Excel stationery sales. Use the five item rows and figures on your own practical paper.",
+        headers: ["Item", "Qty", "Rate", "Value"],
+        rows: [["Notebook", "", "", ""], ["Pen box", "", "", ""], ["Folder", "", "", ""], ["Marker set", "", "", ""], ["Drawing book", "", "", ""]],
       },
     ],
   },
@@ -81,9 +72,9 @@ const PRACTICAL_SHEETS = {
         note: "The IT practical is a different table. Each candidate fills the PowerPoint lines separately.",
         headers: ["PowerPoint slide", "Write here"],
         rows: [
-          ["Fault", ""],
-          ["What you checked", ""],
-          ["Result", ""],
+          ["General topic and group number", ""],
+          ["Picture", ""],
+          ["Activity, Time and Goal table", ""],
         ],
       },
     ],
@@ -104,25 +95,14 @@ const PRACTICAL_SHEETS = {
     },
     it: [
       {
-        note: "The IT practical is a different table. Word job card first, then the Excel check.",
-        headers: ["Job card in Word", "Write here"],
-        rows: [
-          ["Customer", ""],
-          ["Fault", ""],
-          ["Action taken", ""],
-          ["Result", ""],
-        ],
+        note: "Excel community survey and Word mail merge. Use the names and house counts on your practical paper.",
+        headers: ["Excel and Word task", "Your work"],
+        rows: [["Survey layout and figures", ""], ["SUM formula", ""], ["Frozen header", ""], ["Mail merge letter", ""]],
       },
       {
-        headers: ["Check", "Pass or Fail"],
-        rows: [
-          ["Power", ""],
-          ["ONT", ""],
-          ["Router", ""],
-          ["Cable", ""],
-          ["Wi-Fi", ""],
-          ["COUNTIF of Pass", ""],
-        ],
+        note: "PowerPoint: your learning and computer skills.",
+        headers: ["Presentation task", "Your work"],
+        rows: [["At least 10 slides", ""], ["Slide Master and footer", ""], ["Speaker note", ""], ["Hyperlink to Thank you", ""]],
       },
     ],
   },
@@ -219,7 +199,7 @@ function blankDraft(section, item) {
 
 export default function Assessments() {
   const [papers, setPapers] = useState([]);
-  const [centreLabel, setCentreLabel] = useState("Broadband Technician");
+  const [centreLabel, setCentreLabel] = useState("Assessment papers");
   const [error, setError] = useState("");
   const [view, setView] = useState(null);
   const [reader, setReader] = useState(null);
@@ -238,8 +218,10 @@ export default function Assessments() {
   useEffect(() => {
     api("/api/assessments")
       .then((data) => {
-        setPapers(data.papers || []);
-        if (data.centre) setCentreLabel(`${data.centre} Broadband Technician`);
+        const list = data.papers || [];
+        setPapers(list);
+        const trade = list[0]?.trade;
+        if (data.centre) setCentreLabel(trade ? `${data.centre} ${trade}` : data.centre);
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -445,6 +427,12 @@ export default function Assessments() {
                       <p className="text-sm font-medium text-ink">
                         {index + 1}. {item.question}
                       </p>
+                      {id === "domain_practical" && item.observations?.length > 0 && (
+                        <BlankTable
+                          headers={["Check", "What you found"]}
+                          rows={item.observations.map((label) => [label, ""])}
+                        />
+                      )}
                       {WRITTEN_SECTIONS.has(id) && (item.steps || []).length > 0 && (
                         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink">
                           {item.steps.map((step, stepIndex) => (
@@ -452,7 +440,7 @@ export default function Assessments() {
                           ))}
                         </ol>
                       )}
-                      {id === "domain_practical" && PRACTICAL_SHEETS[reader.slug]?.domain && (
+                      {id === "domain_practical" && !item.observations?.length && PRACTICAL_SHEETS[reader.slug]?.domain && (
                         <div className="mt-3">
                           <p className="text-sm text-ink">{PRACTICAL_SHEETS[reader.slug].domain.note}</p>
                           <BlankTable

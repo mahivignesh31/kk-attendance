@@ -29,6 +29,7 @@ pdfmetrics.registerFont(TTFont("Arial-Bold", "/System/Library/Fonts/Supplemental
 from build_papers import D, M, ORG, OUT, PAPERS, SANCTION, TRADE, add
 
 LOGO = OUT / "logos.png"
+DOMAIN_LABEL = "BROADBAND TECHNICIAN"
 
 
 def _logo_ratio(path) -> float:
@@ -1129,12 +1130,13 @@ def true_false_lines(items, style, marks_each):
 
 
 def section_totals(paper):
-    """Monthly written questions are 10 marks. Monthly MCQs are 1 mark, except Monthly 3 domain MCQs at 2."""
+    """Monthly written questions are 10 marks; legacy Monthly 3 MCQs without a practical are 2 marks."""
     monthly = paper["slug"] in {"Monthly_Test_1", "Monthly_Test_2", "Monthly_Test_3"}
     # Written questions are 10 marks on every paper that also has a 25-mark domain practical,
     # so Part A stays at 100. Fortnightly papers have no practical and stay at 15.
     written_each = 10 if monthly or paper["slug"] == "Prefinal_Test" else 15
-    domain_each = 2 if paper["slug"] == "Monthly_Test_3" else (1 if monthly else 5)
+    # Monthly 3 retains its older 2-mark MCQs when it has no domain practical.
+    domain_each = 2 if paper["slug"] == "Monthly_Test_3" and not paper.get("domain_practical") else (1 if monthly else 5)
     # IT stays at 50 so domain 100 plus soft, IT, entrepreneurship and English is 300.
     # Practicals stay 25. The other IT parts use the marks that make that section 50.
     if monthly:
@@ -1197,7 +1199,7 @@ def paper_story(paper, style):
         story.append(Spacer(1, 1.5 * mm))
     pictures = paper.get("domain_pictures") or []
     practical = paper.get("domain_practical") or []
-    story.append(section_bar(f"PART A | DOMAIN - BROADBAND TECHNICIAN | {domain_total} MARKS", style))
+    story.append(section_bar(f"PART A | DOMAIN - {DOMAIN_LABEL} | {domain_total} MARKS", style))
     story.append(Spacer(1, 1.5 * mm))
     if pictures:
         story.append(picture_sheet(pictures, style, 5, paper.get("domain_picture_hints")))
@@ -1285,11 +1287,12 @@ def paper_story(paper, style):
             share, leftover = divmod(practical_marks, len(section_practical))
             total_marks = 25 if paper["slug"] in SHEET_SLUGS else share * len(section_practical) + leftover
             if paper["slug"] in SHEET_SLUGS:
-                story.append(Paragraph(f"<b>PRACTICAL | {total_marks} MARKS</b>", style["q"]))
-                story.append(Paragraph(
-                    "The practical is on the practical paper. Each candidate does it there.",
-                    style["opt"],
-                ))
+                story.append(Paragraph(f"<b>{'IT ' if key == 'it' else ''}PRACTICAL | {total_marks} MARKS</b>", style["q"]))
+                if key == "it":
+                    note = "The IT practical is on the practical paper. It is a computer exercise. The figures on your paper are only yours."
+                else:
+                    note = "The practical is on the practical paper. Each candidate does it there."
+                story.append(Paragraph(note, style["opt"]))
             else:
                 story.append(Paragraph(
                     "The IT practical is different from the domain practical. It uses its own table. Each candidate fills that table separately.",
@@ -1351,7 +1354,7 @@ def key_story(paper, style):
         story.append(Paragraph("&nbsp;&nbsp;&nbsp;".join(bits), style["key"]))
 
     _domain, _it, _total, _practical, written_each, domain_each, it_each, _soft, _ent, _eng, it_picture_each, tf_each = section_totals(paper)
-    picture_key("Broadband picture identification", paper.get("domain_pictures") or [], 5)
+    picture_key(f"{DOMAIN_LABEL.title()} picture identification", paper.get("domain_pictures") or [], 5)
     letter_grid(f"Domain MCQ ({mark_label(domain_each)} mark each)", paper["domain_mcq"])
     letter_grid("Part B Soft skills (2 marks)", paper["soft"])
     picture_key("IT picture identification", paper.get("it_pictures") or [], mark_label(it_picture_each))
@@ -1374,7 +1377,7 @@ def key_story(paper, style):
             story.append(Paragraph(f"<b>Q{number}.</b> {esc(question)}", style["q"]))
             story.append(Paragraph("; ".join(esc(point) for point in points) + ".", style["opt"]))
 
-    practical_key("Broadband practical task - points to look for", paper.get("domain_practical") or [])
+    practical_key(f"{DOMAIN_LABEL.title()} practical task - points to look for", paper.get("domain_practical") or [])
     written_title = f"Written questions - points to look for ({written_each} marks each)"
     story.append(Paragraph(written_title, style["sec"]))
     for number, (question, points) in enumerate(paper["domain_desc"], 1):
@@ -1457,6 +1460,7 @@ FILE_TO_API = {
     "Fortnightly_Test_1": "fortnightly-1",
     "Fortnightly_Test_2": "fortnightly-2",
     "Fortnightly_Test_3": "fortnightly-3",
+    "Fortnightly_Test_4": "fortnightly-4",
     "Monthly_Test_1": "monthly-1",
     "Monthly_Test_2": "monthly-2",
     "Monthly_Test_3": "monthly-3",
@@ -1478,6 +1482,8 @@ QUESTION_SECTIONS = (
 PICTURE_SECTIONS = {"domain_pictures", "it_pictures"}
 PRACTICAL_SECTIONS = {"domain_practical", "it_practical"}
 BANK_PATH = OUT / "questions.json"
+BUILD_DEST = None
+BUILD_PREFIX = "KK_Ongole_Broadband"
 
 
 def _mcq_public(items):
@@ -1591,7 +1597,7 @@ def update_question(slug, section, number, question, options, answer, points):
         item["options"] = cleaned
         item["answer"] = letter
     save_bank(bank)
-    build_one(paper_internal(row))
+    build_one(paper_internal(row), dest=BUILD_DEST, prefix=BUILD_PREFIX)
     return row
 
 

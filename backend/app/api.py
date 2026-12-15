@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import secrets
 import sqlite3
 import tempfile
@@ -1280,6 +1281,7 @@ _PAPER_LIST = (
     ("fortnightly-1", "Fortnightly Test 1", "Cabling and the technician's role", "Fortnightly_Test_1"),
     ("fortnightly-2", "Fortnightly Test 2", "Crimping, PoE and installation checks", "Fortnightly_Test_2"),
     ("fortnightly-3", "Fortnightly Test 3", "CPE setup, Wi-Fi and basic tests", "Fortnightly_Test_3"),
+    ("fortnightly-4", "Fortnightly Test 4", "Revision and emergency response", "Fortnightly_Test_4"),
     ("monthly-1", "Monthly Test 1", "Broadband, networks and RJ45 termination", "Monthly_Test_1"),
     ("monthly-2", "Monthly Test 2", "Configure CPE and prove the plan speed", "Monthly_Test_2"),
     ("monthly-3", "Monthly Test 3", "Troubleshoot faults and record the result", "Monthly_Test_3"),
@@ -1301,6 +1303,78 @@ _CENTRE_PAPERS = (
         "prefix": "SMSE_Darsi_Broadband",
         "label": "SMSE - Darsi",
         "sanction": "SO26D021932",
+    },
+    {
+        "batches": frozenset({"BT26D023707", "BT26D023737", "BT26D024402"}),
+        "centre_mark": "GUNTUR",
+        "folder": "kk-guntur",
+        "prefix": "KK_Guntur_MST",
+        "label": "KK Computers - Guntur",
+        "sanction": "SO26D021931",
+        "org": "KK COMPUTERS - GUNTUR",
+        "domain_label": "MULTI SKILL TECHNICIAN",
+        "trade": "Multi Skill Technician - Consumer Durables",
+        "shown": frozenset({
+            "fortnightly-1",
+            "fortnightly-2",
+            "fortnightly-3",
+            "monthly-1",
+            "monthly-2",
+            "monthly-3",
+            "prefinal",
+        }),
+        "topics": {
+            "fortnightly-1": "Refrigerator installation, electricity and safety",
+            "fortnightly-2": "Washing machine installation and faults",
+            "fortnightly-3": "Dishwasher installation and customer handover",
+            "monthly-1": "Refrigerator and washing machine",
+            "monthly-2": "Dishwasher and air conditioner",
+            "monthly-3": "Air conditioner and gas charging",
+            "prefinal": "Full trade, from refrigerator to employability",
+        },
+    },
+    {
+        "batches": frozenset({"BT26D024414"}),
+        "centre_mark": "SMSE GUNTUR",
+        "folder": "smse-guntur",
+        "prefix": "SMSE_Guntur_MST",
+        "label": "SMSE - Guntur",
+        "sanction": "SO26D021934",
+        "org": "SMSE - GUNTUR",
+        "domain_label": "MULTI SKILL TECHNICIAN",
+        "trade": "Multi Skill Technician - Consumer Durables",
+        "shown": frozenset(row[0] for row in _PAPER_LIST if row[0] != "fortnightly-4"),
+        "topics": {
+            "fortnightly-1": "Refrigerator installation, electricity and safety",
+            "fortnightly-2": "Washing machine installation and faults",
+            "fortnightly-3": "Dishwasher installation and customer handover",
+            "monthly-1": "Refrigerator and washing machine",
+            "monthly-2": "Dishwasher and air conditioner",
+            "monthly-3": "Air conditioner and gas charging",
+            "prefinal": "Full trade, from refrigerator to employability",
+        },
+    },
+    {
+        "batches": frozenset({"BT26D024431"}),
+        "centre_mark": "SMSE GUNTUR",
+        "folder": "smse-guntur-eca",
+        "prefix": "SMSE_Guntur_ECA",
+        "label": "SMSE - Guntur",
+        "sanction": "SO26D021936",
+        "org": "SMSE - GUNTUR",
+        "domain_label": "EMERGENCY CARE ASSISTANT",
+        "trade": "Emergency Care Assistant",
+        "shown": frozenset(row[0] for row in _PAPER_LIST),
+        "topics": {
+            "fortnightly-1": "EMS roles, anatomy, communication and scene safety",
+            "fortnightly-2": "Medical emergencies and patient assessment",
+            "fortnightly-3": "Trauma, bleeding, burns and injury support",
+            "fortnightly-4": "Environmental emergencies, triage and disaster response",
+            "monthly-1": "Emergency response, BLS awareness and initial assessment",
+            "monthly-2": "Medical emergencies and trauma support",
+            "monthly-3": "Trauma, environmental and poisoning emergencies",
+            "prefinal": "Full ACLP, including ambulance handover and infection control",
+        },
     },
 )
 
@@ -1331,7 +1405,7 @@ def _paper_spec() -> dict | None:
 def _ongole_papers_allowed() -> dict:
     spec = _paper_spec()
     if spec is None:
-        raise HTTPException(status_code=403, detail="These papers are only for this centre's broadband batches.")
+        raise HTTPException(status_code=403, detail="These papers are only for this centre's batches.")
     return spec
 
 
@@ -1360,10 +1434,12 @@ def list_assessments():
     spec = _ongole_papers_allowed()
     folder = _assessment_dir()
     papers = []
-    shown = {"fortnightly-1", "fortnightly-2", "monthly-1", "monthly-2", "prefinal"}
+    shown = spec.get("shown") or {"fortnightly-1", "fortnightly-2", "monthly-1", "monthly-2", "prefinal"}
+    topics = spec.get("topics") or {}
     for slug, title, topic, file_slug in _PAPER_LIST:
         if slug not in shown:
             continue
+        topic = topics.get(slug, topic)
         filename = _paper_filename(spec, file_slug)
         key_name = _paper_filename(spec, file_slug, "key")
         papers.append(
@@ -1371,7 +1447,7 @@ def list_assessments():
                 "slug": slug,
                 "title": title,
                 "topic": topic,
-                "trade": "Broadband Technician (TEL/Q0102)",
+                "trade": spec.get("trade") or "Broadband Technician (TEL/Q0102)",
                 "sanction_order": spec["sanction"],
                 "centre": spec["label"],
                 "paper_url": f"/api/assessments/{slug}",
@@ -1427,7 +1503,17 @@ def practical_sheet():
                 "pdf_url": (
                     f"/api/assessments/practical/download?kind=practical-pdf&candidate_id={int(person['id'])}"
                     if ((context.get("batch") or {}).get("batch_code") or "")
-                    in ("BT26D023667", "BT26D023863", "BT26D023628", "BT26D024419")
+                    in (
+                        "BT26D023667",
+                        "BT26D023863",
+                        "BT26D023628",
+                        "BT26D024419",
+                        "BT26D023707",
+                        "BT26D023737",
+                        "BT26D024402",
+                        "BT26D024414",
+                        "BT26D024431",
+                    )
                     else ""
                 ),
             }
@@ -1656,10 +1742,13 @@ def assessment_figure(name: str):
 @router.get("/assessments/{slug}/questions")
 def assessment_questions(slug: str):
     """One paper's questions, so a particular question can be edited."""
-    _ongole_papers_allowed()
     if not any(row[0] == slug for row in _PAPER_LIST):
         raise HTTPException(status_code=404, detail="That paper was not found.")
-    bank = _papers_module().load_bank()
+    path = _assessment_dir() / "questions.json"
+    if path.is_file():
+        bank = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        bank = _papers_module().load_bank()
     row = bank.get(slug)
     if row is None:
         raise HTTPException(status_code=404, detail="That paper was not found.")
@@ -1669,11 +1758,23 @@ def assessment_questions(slug: str):
 @router.put("/assessments/{slug}/questions")
 def assessment_update_question(slug: str, body: QuestionUpdate):
     """Change one question and reprint that paper and its answer key."""
-    _ongole_papers_allowed()
+    spec = _ongole_papers_allowed()
     if not any(row[0] == slug for row in _PAPER_LIST):
         raise HTTPException(status_code=404, detail="That paper was not found.")
+    module = _papers_module()
+    saved = None
+    if spec["folder"] != "kk-ongole":
+        saved = (module.BANK_PATH, module.ORG, module.SANCTION, module.LOGO, module.TRADE, module.DOMAIN_LABEL, module.BUILD_DEST, module.BUILD_PREFIX)
+        module.BANK_PATH = _assessment_dir() / "questions.json"
+        module.ORG = spec.get("org") or module.ORG
+        module.SANCTION = spec["sanction"]
+        module.LOGO = _assessment_dir() / "logos.png"
+        module.TRADE = spec.get("trade") or module.TRADE
+        module.DOMAIN_LABEL = spec.get("domain_label") or module.DOMAIN_LABEL
+        module.BUILD_DEST = _assessment_dir()
+        module.BUILD_PREFIX = spec["prefix"]
     try:
-        row = _papers_module().update_question(
+        row = module.update_question(
             slug,
             body.section,
             body.number,
@@ -1686,7 +1787,20 @@ def assessment_update_question(slug: str, body: QuestionUpdate):
         raise HTTPException(status_code=404, detail="That paper was not found.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _reprint_darsi(slug)
+    finally:
+        if saved is not None:
+            (
+                module.BANK_PATH,
+                module.ORG,
+                module.SANCTION,
+                module.LOGO,
+                module.TRADE,
+                module.DOMAIN_LABEL,
+                module.BUILD_DEST,
+                module.BUILD_PREFIX,
+            ) = saved
+    if spec["folder"] == "kk-ongole":
+        _reprint_darsi(slug)
     return row
 
 

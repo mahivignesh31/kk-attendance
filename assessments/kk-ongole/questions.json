@@ -8,9 +8,9 @@
       {
         "question": "A broadband technician mainly",
         "options": [
-          "Drives a bus",
-          "Paints walls",
-          "Cooks food",
+          "Installs a handset and leaves the line untested",
+          "Sells a plan without checking the signal",
+          "Replaces a router and skips the speed test",
           "Installs, maintains and troubleshoots networks"
         ],
         "answer": "D"
@@ -58,9 +58,9 @@
       {
         "question": "A site survey is done to",
         "options": [
-          "Delete customer records",
-          "Skip safety",
-          "Paint the room",
+          "Choose the Wi-Fi name",
+          "Decide the monthly plan price",
+          "Crimp the final patch cord",
           "See if installation is possible"
         ],
         "answer": "D"
@@ -312,10 +312,10 @@
       {
         "question": "Safety instructions are",
         "options": [
-          "To be ignored",
+          "Followed only on the first day",
           "To be followed",
-          "Optional jokes",
-          "Only for visitors"
+          "Optional once you know the tool",
+          "Posted for visitors, not for trainees"
         ],
         "answer": "B"
       },
@@ -393,9 +393,9 @@
         "question": "A safety sign is there to",
         "options": [
           "Warn you of a danger or a rule",
-          "Decorate the wall",
-          "Show the canteen menu",
-          "Hide a crack"
+          "Mark the way to the office only",
+          "Show which bench is free",
+          "Cover a damaged switch"
         ],
         "answer": "A"
       }
@@ -634,9 +634,9 @@
       {
         "question": "Before printing, check",
         "options": [
-          "Only the wallpaper",
-          "The mouse colour",
-          "The cable drum",
+          "Only the file name",
+          "Only the screen brightness",
+          "Only that the printer has ink, not which file is open",
           "The document and printer"
         ],
         "answer": "D"
@@ -686,10 +686,10 @@
       {
         "question": "Profit is generally",
         "options": [
-          "Only furniture",
-          "A holiday",
+          "Income plus costs",
+          "Only the sales figure",
           "Income minus costs",
-          "Only staff count"
+          "The number of customers"
         ],
         "answer": "C"
       },
@@ -736,9 +736,9 @@
       {
         "question": "A small service business can be",
         "options": [
-          "A blank page",
-          "A lunch break",
-          "A mouse pad",
+          "A shop that only sells snacks",
+          "A service with no customer and no skill",
+          "A job you do once and do not record",
           "Home network installation"
         ],
         "answer": "D"
@@ -747,9 +747,9 @@
         "question": "Resources for a start include",
         "options": [
           "Tools, skill and money",
-          "Only jokes",
-          "Only wallpaper",
-          "Customer PINs"
+          "Only a shop name",
+          "Only a logo",
+          "The customer's passwords"
         ],
         "answer": "A"
       },
@@ -787,9 +787,9 @@
         "question": "Learning entrepreneurship helps a trainee",
         "options": [
           "Think about self-employment",
-          "Avoid all customers",
-          "Skip safety",
-          "Damage tools"
+          "Learn only how to avoid customers",
+          "Plan a shop with no record of cost",
+          "Copy another shop and skip the skill"
         ],
         "answer": "A"
       },
@@ -836,10 +836,10 @@
       {
         "question": "A receipt shows",
         "options": [
-          "A lunch menu",
+          "The price you hope to charge",
           "That money was paid",
-          "A password",
-          "A fibre colour code"
+          "The customer's password",
+          "The colour code of the cable you used"
         ],
         "answer": "B"
       },
@@ -876,20 +876,20 @@
       {
         "question": "A simple business record is",
         "options": [
-          "A PIN list",
+          "A list of customer passwords",
           "A note of sales and expenses",
-          "A wallpaper",
-          "A song list"
+          "A photo of the shop only",
+          "The daily attendance sheet alone"
         ],
         "answer": "B"
       },
       {
         "question": "Risk means",
         "options": [
-          "A keyboard shortcut",
-          "A holiday",
+          "A completed sale",
+          "A paid invoice",
           "A possible loss or problem",
-          "Guaranteed profit"
+          "A sure profit"
         ],
         "answer": "C"
       },
@@ -1166,29 +1166,29 @@
       {
         "question": "Which tool fixes an RJ45 plug on a cable?",
         "options": [
-          "Spanner",
+          "Punch-down tool",
           "Crimping tool",
-          "Thermometer",
-          "Paint brush"
+          "Cable stripper",
+          "LAN tester"
         ],
         "answer": "B"
       },
       {
         "question": "T568B is",
         "options": [
-          "A Wi-Fi password",
-          "A printer name",
+          "A Wi-Fi security setting",
+          "A fibre connector type",
           "A colour order for RJ45 wires",
-          "A type of lunch"
+          "The maximum length of a copper run"
         ],
         "answer": "C"
       },
       {
         "question": "A LAN cable tester checks",
         "options": [
-          "Room temperature",
-          "Paint colour",
-          "Printer ink",
+          "Optical power in a fibre",
+          "The speed written on the plan",
+          "The voltage at the mains socket",
           "Continuity of the pairs"
         ],
         "answer": "D"
@@ -1206,29 +1206,29 @@
       {
         "question": "A PoE switch can",
         "options": [
-          "Replace fibre with water",
+          "Send data only, with power on a separate adapter",
           "Send power and data on the Ethernet cable",
-          "Only print paper",
-          "Only play audio"
+          "Send power on the fibre, not the copper",
+          "Send power only, with no data"
         ],
         "answer": "B"
       },
       {
         "question": "Neat clipping of cable is done to",
         "options": [
-          "Cut the pairs",
-          "Block the connector",
+          "Pull the cable tight against a sharp edge",
+          "Staple through the jacket to hold it",
           "Follow a tidy, safe route",
-          "Hide all labels"
+          "Leave loops that cover the labels"
         ],
         "answer": "C"
       },
       {
         "question": "A UPS is used to",
         "options": [
-          "Crimp RJ45",
-          "Test fibre",
-          "Replace the router aerial",
+          "Run the equipment only while the mains is on",
+          "Save the router's settings during a power cut",
+          "Charge a mobile phone faster",
           "Protect equipment from power cuts"
         ],
         "answer": "D"
@@ -1237,38 +1237,38 @@
         "question": "After crimping, the next step is to",
         "options": [
           "Test the cable",
-          "Paint the plug",
-          "Throw away the tester",
-          "Bend the latch off"
+          "Heat the plug to set the colours",
+          "Pull the pairs back out",
+          "Cut the latch so the plug sits flat"
         ],
         "answer": "A"
       },
       {
         "question": "Soldering is used to",
         "options": [
+          "Crimp an RJ45 plug on the cable",
           "Join a wire with melted metal",
-          "Paint a wall plate",
-          "Count Wi-Fi users",
-          "Format a spreadsheet"
+          "Test the pairs with a cable tester",
+          "Twist the conductors and cover them with tape"
         ],
-        "answer": "A"
+        "answer": "B"
       },
       {
         "question": "Cable should be kept away from",
         "options": [
-          "The customer",
-          "The test result",
+          "A plastic trunking the drawing shows",
+          "The labelled end of the cable",
           "Heavy electrical interference where possible",
-          "All labels"
+          "A gentle bend within the allowed radius"
         ],
         "answer": "C"
       },
       {
         "question": "Splicing means",
         "options": [
-          "Deleting a file",
-          "Painting a wall",
-          "Formatting a disk",
+          "Crimping a plug on one end only",
+          "Testing a cable that is already joined",
+          "Labelling a cable that is not joined",
           "Joining cable ends correctly"
         ],
         "answer": "D"
@@ -1330,10 +1330,10 @@
       {
         "question": "A customer complaint needs",
         "options": [
-          "Anger",
-          "A joke about them",
+          "A short argument",
+          "A joke that dismisses it",
           "Patience",
-          "Mockery"
+          "A promise you have not checked"
         ],
         "answer": "C"
       },
@@ -1370,19 +1370,19 @@
       {
         "question": "Feedback is used to",
         "options": [
-          "Start rumours",
-          "Avoid learning",
+          "Compare people in public",
+          "Collect notes you never read",
           "Improve your work",
-          "Punish everyone"
+          "Mark every trainee as weak"
         ],
         "answer": "C"
       },
       {
         "question": "A deadline is",
         "options": [
-          "A lunch menu",
-          "A cable colour",
-          "An email PIN",
+          "The time you would prefer",
+          "The time the customer first called",
+          "A date with no work attached",
           "The time the work is due"
         ],
         "answer": "D"
@@ -1391,9 +1391,9 @@
         "question": "Team updates should be",
         "options": [
           "About the work",
-          "Customer PINs",
-          "Private passwords",
-          "Rumours"
+          "The customer's password",
+          "A guess about who is late",
+          "A complaint with no fact"
         ],
         "answer": "A"
       },
@@ -1410,19 +1410,19 @@
       {
         "question": "Gender-respectful speech means",
         "options": [
-          "Refusing to listen",
-          "Shouting",
+          "Giving women only the paperwork",
+          "Speaking for a woman colleague",
           "No insults or stereotypes",
-          "Jokes about women"
+          "Jokes about who can use the tools"
         ],
         "answer": "C"
       },
       {
         "question": "Written communication should be",
         "options": [
-          "Full of slang only",
-          "All in capitals to abuse",
-          "Without the subject",
+          "Polite, but with no subject",
+          "Clear, but rude",
+          "Short, with the action missing",
           "Polite and clear"
         ],
         "answer": "D"
@@ -1450,10 +1450,10 @@
       {
         "question": "A handover note should contain",
         "options": [
-          "Passwords",
-          "Blank pages",
+          "The customer's password",
+          "Only what was done, not what is pending",
           "What was done and what is pending",
-          "Only jokes"
+          "Only a greeting and your name"
         ],
         "answer": "C"
       },
@@ -1471,9 +1471,9 @@
         "question": "Respectful disagreement uses",
         "options": [
           "Reasons, not abuse",
-          "Threats",
-          "Rumours",
-          "Sarcasm only"
+          "A louder voice so you are heard",
+          "A complaint to others before you speak to the person",
+          "Silence, with the work left unfinished"
         ],
         "answer": "A"
       },
@@ -1511,19 +1511,19 @@
         "question": "Workplace communication includes",
         "options": [
           "Face to face and phone",
-          "Only gestures of anger",
-          "Only silence",
-          "Only rumours"
+          "Only a message with no call when the fault is urgent",
+          "Only a nod, with the fault not stated",
+          "A group chat about the customer"
         ],
         "answer": "A"
       },
       {
         "question": "A message for a teammate should include",
         "options": [
-          "A joke about the customer",
+          "Only your name",
           "Who, what and when",
-          "Only your PIN",
-          "A blank subject"
+          "The customer's password",
+          "The fault, with no time"
         ],
         "answer": "B"
       },
@@ -1622,10 +1622,10 @@
       {
         "question": "A spreadsheet is used for",
         "options": [
-          "Wall painting",
+          "A short letter",
           "Tables and calculations",
-          "Crimping",
-          "Fibre splicing"
+          "A slide show",
+          "Opening a website"
         ],
         "answer": "B"
       },
@@ -1722,9 +1722,9 @@
       {
         "question": "Hardware is",
         "options": [
-          "Only a song",
-          "Only a password",
-          "A spoken sentence",
+          "The programs on the disk",
+          "A file name",
+          "An email message",
           "The physical parts of a computer"
         ],
         "answer": "D"
@@ -1733,9 +1733,9 @@
         "question": "Software install means",
         "options": [
           "Adding a program correctly",
-          "Breaking the screen",
-          "Cutting pairs",
-          "Painting the case"
+          "Copying a file to the desktop only",
+          "Changing the wallpaper",
+          "Replacing the keyboard"
         ],
         "answer": "A"
       },
@@ -1854,10 +1854,10 @@
       {
         "question": "A budget lists",
         "options": [
-          "Birthdays",
-          "Wallpapers",
+          "Only the selling price",
+          "Only the names of the staff",
           "Expected income and expenses",
-          "Only paint names"
+          "Only the tools you already own"
         ],
         "answer": "C"
       },
@@ -1875,9 +1875,9 @@
         "question": "A competitor is",
         "options": [
           "Another business offering a similar service",
-          "Your tool bag",
-          "A fuse",
-          "A lunch break"
+          "A customer who has not paid",
+          "Your own second team",
+          "A supplier of the same parts"
         ],
         "answer": "A"
       },
@@ -1894,10 +1894,10 @@
       {
         "question": "A business plan can include",
         "options": [
-          "Only photos of friends",
-          "A PIN list",
+          "Only the shop address",
+          "Only the owner's photograph",
           "Customers, costs and marketing",
-          "Only songs"
+          "Only the bank name"
         ],
         "answer": "C"
       },
@@ -1924,10 +1924,10 @@
       {
         "question": "Credit sales should be",
         "options": [
-          "Hidden from you",
+          "Remembered but not written",
           "Written down",
-          "Forgotten",
-          "Paid in rumours"
+          "Collected and then removed from the book",
+          "Left until the customer asks"
         ],
         "answer": "B"
       },
@@ -1944,9 +1944,9 @@
       {
         "question": "Marketing tells people",
         "options": [
-          "Your bank PIN",
-          "Your passwords",
-          "Nothing",
+          "Your bank balance",
+          "The customer's password",
+          "Only your shop name, with no service",
           "What you offer and why it helps"
         ],
         "answer": "D"
@@ -2014,10 +2014,10 @@
       {
         "question": "A quotation is",
         "options": [
-          "A fibre splice",
-          "A lunch token",
+          "A bill after the work is finished",
+          "A receipt for money already paid",
           "A stated price for a job",
-          "A password"
+          "A complaint number"
         ],
         "answer": "C"
       },
@@ -2035,9 +2035,9 @@
         "question": "A local broadband service idea is",
         "options": [
           "Installing home networks",
-          "Ignoring all faults",
-          "Selling nothing",
-          "Refusing visits"
+          "Selling recharge coupons only",
+          "A photocopy shop with no network work",
+          "Repairing sets with no visit and no test"
         ],
         "answer": "A"
       },
@@ -2344,10 +2344,10 @@
       {
         "question": "A subnet mask helps define",
         "options": [
-          "The lunch hour",
-          "The crimp die",
+          "The default gateway by itself",
+          "The DNS server name",
           "Which part of the IP is the network",
-          "The paint colour"
+          "The Wi-Fi channel number"
         ],
         "answer": "C"
       },
@@ -2394,9 +2394,9 @@
       {
         "question": "Ping is used to",
         "options": [
-          "Paint cable",
-          "Format a disk",
-          "Splice pairs",
+          "Show the routing table",
+          "Release the DHCP address",
+          "List the wireless networks",
           "Check if a device answers on the network"
         ],
         "answer": "D"
@@ -2405,9 +2405,9 @@
         "question": "An escalation matrix tells you",
         "options": [
           "Who to call when you cannot close the fault",
-          "Which paint to use",
-          "The canteen time",
-          "How to skip the test"
+          "The colour order in T568B",
+          "The customer's plan speed",
+          "Which tester to carry first"
         ],
         "answer": "A"
       },
@@ -2479,9 +2479,9 @@
         "question": "A decision should use",
         "options": [
           "Facts",
-          "Rumours only",
-          "Anger",
-          "No options"
+          "The loudest opinion",
+          "What worked on a different fault",
+          "A choice made before the facts"
         ],
         "answer": "A"
       },
@@ -2498,19 +2498,19 @@
       {
         "question": "At home and at work, communication should be",
         "options": [
-          "Silent when help is needed",
-          "Full of insults",
+          "Silent when a hazard is seen",
+          "Loud so that everyone hears the complaint",
           "Respectful",
-          "Abusive"
+          "Short, with the request left out"
         ],
         "answer": "C"
       },
       {
         "question": "A woman colleague should be treated",
         "options": [
-          "As less skilled",
-          "Without listening",
-          "As a joke",
+          "As less skilled on the tools",
+          "As someone who should not do field work",
+          "As a helper, not as a technician",
           "Fairly, like any teammate"
         ],
         "answer": "D"
@@ -2578,19 +2578,19 @@
       {
         "question": "Time management means",
         "options": [
-          "Missing every deadline",
-          "Hiding the clock",
+          "Doing the easy work first",
+          "Waiting until the deadline is close",
           "Doing important work first",
-          "Doing nothing"
+          "Starting several jobs and finishing none"
         ],
         "answer": "C"
       },
       {
         "question": "A to-do list helps you",
         "options": [
-          "Forget customers",
-          "Lose tools",
-          "Skip safety",
+          "Replace the safety steps",
+          "List tasks with no order",
+          "Remember only the last job",
           "Remember tasks"
         ],
         "answer": "D"
@@ -2618,10 +2618,10 @@
       {
         "question": "Options should be compared by",
         "options": [
-          "Who shouts",
-          "Rumour",
+          "Who speaks first",
+          "Which option is fastest even if it is unsafe",
           "Result, time and risk",
-          "Luck only"
+          "Which option the customer prefers before the test"
         ],
         "answer": "C"
       },
@@ -2668,9 +2668,9 @@
       {
         "question": "Notes of a decision should include",
         "options": [
-          "Only doodles",
-          "PINs",
-          "Nothing",
+          "Only the date",
+          "The customer's password",
+          "What was agreed, but not who will do it",
           "What was agreed and who will do it"
         ],
         "answer": "D"
@@ -2709,9 +2709,9 @@
         "question": "Induction at a new workplace tells you",
         "options": [
           "The rules, the people, and your first duties",
-          "Only the canteen price",
-          "To skip the safety talk",
-          "To start without a supervisor"
+          "Only where to sit",
+          "The job, but not the safety rules",
+          "To start on a live job before the induction"
         ],
         "answer": "A"
       }
@@ -2750,10 +2750,10 @@
       {
         "question": "Before sending email, check",
         "options": [
-          "The cable drum",
+          "Only the subject line",
           "The address and the message",
-          "Only the wallpaper",
-          "The mouse colour"
+          "Only your signature",
+          "The attachment name, but not the recipient"
         ],
         "answer": "B"
       },
@@ -2850,9 +2850,9 @@
       {
         "question": "Reply all should be used",
         "options": [
-          "For every joke",
-          "To share PINs",
-          "Never read",
+          "On every reply, so the whole list sees it",
+          "To send a private complaint about one person",
+          "When the mail contains a password",
           "Only when everyone needs the answer"
         ],
         "answer": "D"
@@ -2992,9 +2992,9 @@
       {
         "question": "Market research asks",
         "options": [
-          "Only your favourite colour",
-          "Nothing",
-          "Only the weather",
+          "Only the price you want to charge",
+          "Only how many friends you have",
+          "Only the colour of the shop",
           "What customers need"
         ],
         "answer": "D"
@@ -3043,29 +3043,29 @@
         "question": "The objective of a scheme should be",
         "options": [
           "Understood before you apply",
-          "Ignored",
-          "Kept as a rumour",
-          "Your password"
+          "Read after you have applied",
+          "Assumed from the scheme name",
+          "Replaced by what a classmate said"
         ],
         "answer": "A"
       },
       {
         "question": "A business opportunity is",
         "options": [
-          "A cable colour",
+          "Any busy street, even with no customers for your service",
           "A chance to serve a need and earn",
           "A guaranteed profit",
-          "A holiday"
+          "A day with no customers"
         ],
         "answer": "B"
       },
       {
         "question": "Customers in a village may need",
         "options": [
-          "Only imported jokes",
-          "No service",
+          "Only a new handset, with no connection",
+          "A connection with no one to repair it",
           "Reliable internet setup and support",
-          "Nothing ever"
+          "A dish with no internet service"
         ],
         "answer": "C"
       },
@@ -3112,9 +3112,9 @@
       {
         "question": "Local price of a service depends on",
         "options": [
-          "Only a guess",
-          "A song",
-          "The mouse colour",
+          "Only what the next shop charges",
+          "Only your travel, with the parts left out",
+          "Only what the first customer will pay",
           "Cost and what people can pay"
         ],
         "answer": "D"
@@ -3182,10 +3182,10 @@
       {
         "question": "A community enterprise should",
         "options": [
-          "Hide income",
-          "Skip safety",
+          "Serve only the owner's family",
+          "Benefit the town but not the people who paid",
           "Benefit local people",
-          "Exclude everyone"
+          "Grow first and record the benefit later"
         ],
         "answer": "C"
       },
@@ -3203,9 +3203,9 @@
         "question": "Asking a mentor helps you",
         "options": [
           "Avoid simple mistakes",
-          "Share customer PINs",
-          "Skip the plan",
-          "Hide costs"
+          "Copy the mentor's customers",
+          "Skip the written plan",
+          "Leave the cost record to the mentor"
         ],
         "answer": "A"
       },
@@ -3445,9 +3445,9 @@
         "question": "A taken message must have",
         "options": [
           "Who called, the point, and the time",
-          "Only a doodle",
-          "The caller's password",
-          "Nothing written"
+          "Only the caller's name",
+          "The point, but not the time",
+          "The caller's password so you can call back"
         ],
         "answer": "A"
       },
@@ -3493,9 +3493,9 @@
         "question": "Broadband technology is used to",
         "options": [
           "Carry internet to the customer premises",
-          "Print a résumé",
-          "Count canteen plates",
-          "Paint a wall"
+          "Replace the electrical wiring of the house",
+          "Store the attendance register",
+          "Charge a mobile phone from the router"
         ],
         "answer": "A"
       },
@@ -3563,9 +3563,9 @@
         "question": "Voltage and current are checked to",
         "options": [
           "Confirm the supply is safe for the equipment",
-          "Choose a paint colour",
+          "Choose the Wi-Fi channel",
           "Set the SSID",
-          "Count the chairs"
+          "Decide the pair colour order"
         ],
         "answer": "A"
       },
@@ -3713,9 +3713,9 @@
         "question": "Before you crimp, you should",
         "options": [
           "Arrange the colours and trim them even",
-          "Paint the plug",
-          "Heat the copper",
-          "Remove the latch"
+          "Untwist the pairs along the whole cable",
+          "Crimp first and arrange the colours after",
+          "Strip the copper off each conductor"
         ],
         "answer": "A"
       },
@@ -3822,9 +3822,9 @@
       {
         "question": "Hand the cable over only when",
         "options": [
-          "No test was done",
-          "The plug is painted",
-          "The latch is removed",
+          "The plug is on, but the tester was not used",
+          "The pairs were checked by eye only",
+          "The far end is still open",
           "The tester result is written down"
         ],
         "answer": "D"
@@ -3946,10 +3946,10 @@
       {
         "question": "Good time management begins with",
         "options": [
-          "Avoiding deadlines",
-          "Doing nothing",
+          "Listing every task as urgent",
+          "Doing the shortest task first",
           "Prioritising tasks",
-          "Delaying all tasks"
+          "Waiting for someone else to order the list"
         ],
         "answer": "C"
       },
@@ -3967,29 +3967,29 @@
         "question": "Feedback is useful for",
         "options": [
           "Improving performance",
-          "Punishing everyone",
-          "Avoiding learning",
-          "Creating rumours"
+          "Comparing trainees in public",
+          "Collecting comments you do not use",
+          "Marking the same fault on every person"
         ],
         "answer": "A"
       },
       {
         "question": "Decision-making means",
         "options": [
-          "Guessing randomly",
+          "Choosing the first option",
           "Choosing among options using information",
-          "Never checking facts",
-          "Following rumours"
+          "Choosing before the test result",
+          "Following what the last job used"
         ],
         "answer": "B"
       },
       {
         "question": "A resume usually contains",
         "options": [
-          "Personal passwords",
-          "Bank PIN",
+          "Only a photograph",
+          "The customer's addresses",
           "Education and skills",
-          "Only jokes"
+          "Another person's experience"
         ],
         "answer": "C"
       },
@@ -4016,10 +4016,10 @@
       {
         "question": "A workplace deadline is",
         "options": [
-          "An email password",
+          "The time you reached the site",
           "The agreed completion time",
-          "A lunch menu",
-          "A device model"
+          "The time the customer would prefer",
+          "A date with no task named"
         ],
         "answer": "B"
       },
@@ -4047,9 +4047,9 @@
         "question": "Team members should share",
         "options": [
           "Relevant work updates",
-          "Private passwords",
-          "Unverified rumours",
-          "Customer PINs"
+          "A customer's password",
+          "A guess about the fault",
+          "A complaint with no reading"
         ],
         "answer": "A"
       },
@@ -4138,10 +4138,10 @@
       {
         "question": "Software used to browse websites",
         "options": [
-          "Network cable",
-          "Power plug",
+          "A spreadsheet",
+          "A word processor",
           "Web browser",
-          "Paint brush"
+          "A media player"
         ],
         "answer": "C"
       },
@@ -4500,9 +4500,9 @@
       {
         "question": "A budget helps track",
         "options": [
-          "Only office paint",
-          "Employee birthdays",
-          "Phone wallpapers",
+          "Only cash sales",
+          "Only the loan amount",
+          "Only the rent",
           "Expected income and expenses"
         ],
         "answer": "D"
@@ -4551,9 +4551,9 @@
         "question": "A business risk is",
         "options": [
           "An uncertain event affecting outcomes",
-          "Guaranteed income",
-          "A fixed holiday",
-          "A keyboard shortcut"
+          "A sure monthly income",
+          "A completed invoice",
+          "A salary that is already paid"
         ],
         "answer": "A"
       },
@@ -4631,9 +4631,9 @@
         "question": "A business plan may include",
         "options": [
           "Costs, customers and marketing",
-          "Only employee photos",
-          "Only a music playlist",
-          "Only device wallpaper"
+          "Only the owner's photo",
+          "Only the shop address",
+          "Only the bank name"
         ],
         "answer": "A"
       },
@@ -4650,10 +4650,10 @@
       {
         "question": "An example of a broadband service business",
         "options": [
-          "School timetable only",
-          "Bus driving only",
+          "A canteen inside the centre",
+          "A transport service for trainees",
           "Home network installation service",
-          "Unrelated farming only"
+          "A photocopy shop with no network work"
         ],
         "answer": "C"
       },
@@ -5041,27 +5041,21 @@
     ],
     "it_practical": [
       {
-        "question": "IT practical. Each candidate does these questions separately.",
+        "question": "Microsoft Word: course admission application. Use your candidate-specific practical paper.",
         "steps": [
-          "Type the application letter named on your practical paper. Save it with the file name given there.",
-          "In the header, type your own name and roll number.",
-          "Make the title Application into Heading 1.",
-          "Insert a table with the columns Name, Course, Fee and Duration, and fill the row given on your practical paper.",
-          "Set the page size to A4 and every margin to 2 cm.",
-          "Type the place and the date, then close with Yours faithfully.",
-          "Bold the course name and italicise the town.",
-          "Add a bulleted list of three things the applicant will learn.",
-          "Put the page number in the footer.",
-          "Open print preview and keep the letter on one page."
+          "Write a course admission application using the name, town, course, fee and duration on your practical paper. Save with the file name given there.",
+          "Header: your own name and roll number. Footer: the page number and the file name.",
+          "Make Application into Heading 1. Set 1.5 line spacing on the body only, not on the heading.",
+          "Insert a table: Name, Course, Fee, Duration. Shade only the header row and enter the row on your practical paper.",
+          "A4, every margin 2 cm. Insert the date as a date field, not as typed text. Close with Yours faithfully.",
+          "Bold the course name, italicise the town, and underline the fee.",
+          "Number four learning goals: typing, document formatting, calculations, and presentations. Change only the last item into a bullet.",
+          "Add a page border. Print preview must stay on one page."
         ],
         "points": [
-          "The letter matches the name, town, course, fee and duration on the practical paper",
-          "The header shows the candidate's own name and roll number",
-          "Application is Heading 1",
-          "The table has Name, Course, Fee and Duration with that row filled",
-          "The page is A4 with a 2 cm margin, 1.5 line spacing, a place, a date and Yours faithfully",
-          "The course is bold, the town is italic, there is a bullet list and a page number",
-          "Print preview shows the letter on one page"
+          "Names, figures and file names match the candidate's practical paper",
+          "Office operations and formulas are completed as instructed",
+          "Files are saved and open correctly"
         ]
       }
     ],
@@ -5141,10 +5135,10 @@
       {
         "question": "A basic network command such as ping is used to",
         "options": [
-          "Format a disk",
+          "Show the MAC address table",
           "Check if a device answers",
-          "Crimp an RJ45",
-          "Paint the route"
+          "Change the subnet mask",
+          "Display the wireless networks"
         ],
         "answer": "B"
       },
@@ -5161,9 +5155,9 @@
       {
         "question": "IPv6 is",
         "options": [
-          "A crimping colour",
-          "A lunch break",
-          "A printer tray",
+          "A pair colour in T568B",
+          "A Wi-Fi security type",
+          "A connector used on fibre",
           "A newer internet addressing system"
         ],
         "answer": "D"
@@ -5181,10 +5175,10 @@
       {
         "question": "An internet leased line is",
         "options": [
-          "A punch button",
+          "A shared home broadband plan",
           "A dedicated connection for a customer",
-          "A free guest joke",
-          "A cable colour"
+          "A guest Wi-Fi password",
+          "A short patch cord"
         ],
         "answer": "B"
       },
@@ -5261,10 +5255,10 @@
       {
         "question": "QoS is used to",
         "options": [
-          "Paint the router",
-          "Delete the Wi-Fi name",
+          "Hide the Wi-Fi name",
+          "Raise the cable length limit",
           "Prefer important traffic",
-          "Crimp a plug"
+          "Change the RJ45 colour order"
         ],
         "answer": "C"
       },
@@ -5461,19 +5455,19 @@
       {
         "question": "Bridge mode on a CPE means",
         "options": [
-          "The device only displays a logo",
-          "Wi-Fi is painted on",
+          "The CPE keeps doing the routing itself",
+          "Wi-Fi is switched off and routing stays",
           "Routing may be done by the next device",
-          "The tester is never needed"
+          "The WAN test can be skipped"
         ],
         "answer": "C"
       },
       {
         "question": "Before you leave a CPE job, confirm",
         "options": [
-          "The wallpaper",
-          "The chair",
-          "The font name",
+          "That the router lamps are only decorative",
+          "That the old password is still on the sticker",
+          "That the cable was dressed but not tested",
           "That the customer can open a page"
         ],
         "answer": "D"
@@ -5716,9 +5710,9 @@
         "question": "Team leadership in class means",
         "options": [
           "Helping the group finish safely",
-          "Doing nothing",
-          "Taking credit",
-          "Hiding tools"
+          "Finishing your own part and leaving the group",
+          "Taking the credit for the group's test",
+          "Giving the work out with no safety check"
         ],
         "answer": "A"
       },
@@ -5745,9 +5739,9 @@
       {
         "question": "If hygiene rules are ignored",
         "options": [
-          "Quality rises",
-          "Nothing changes",
-          "Cables test better",
+          "The work is only a little slower",
+          "Only the look of the bench changes",
+          "The tools last longer",
           "People can fall ill and trust falls"
         ],
         "answer": "D"
@@ -6089,10 +6083,10 @@
       {
         "question": "A government scheme objective should be",
         "options": [
-          "Treated as a rumour",
-          "Used as a password",
+          "Heard from a classmate and not read",
+          "Used as the password for the form",
           "Read before you apply",
-          "Ignored"
+          "Read after the last date"
         ],
         "answer": "C"
       },
@@ -6119,10 +6113,10 @@
       {
         "question": "A broadband trainee can sell",
         "options": [
-          "Fake certificates",
+          "A certificate the centre did not issue",
           "Installation and small-fault support",
-          "Nothing legal",
-          "Customer passwords"
+          "A plan the customer cannot use",
+          "The customer's password as a service"
         ],
         "answer": "B"
       },
@@ -6139,9 +6133,9 @@
       {
         "question": "A mentor helps you",
         "options": [
-          "Hide tax",
-          "Share customer PINs",
-          "Skip safety",
+          "Hide a wrong reading",
+          "Share a customer's password",
+          "Skip a step the manual requires",
           "Avoid beginner mistakes"
         ],
         "answer": "D"
@@ -6150,9 +6144,9 @@
         "question": "Location matters because",
         "options": [
           "Customers and travel cost change by place",
-          "Colour of the logo changes profit by itself",
-          "Nothing changes",
-          "Fibre colour changes"
+          "Only the shop colour changes the profit",
+          "The same price works in every village",
+          "The cable colour changes the travel cost"
         ],
         "answer": "A"
       },
@@ -6169,19 +6163,19 @@
       {
         "question": "Partnership needs",
         "options": [
-          "No duties",
-          "One person doing nothing",
+          "A verbal promise with no duties written",
+          "One person doing the work and the other taking the money",
           "A clear agreement on work and money",
-          "Secret accounts"
+          "Separate books that the partner cannot see"
         ],
         "answer": "C"
       },
       {
         "question": "A licence or permission, if required,",
         "options": [
-          "Can be ignored",
-          "Is a joke",
-          "Is a font",
+          "Can be taken after the first sale",
+          "Is needed only for a large shop",
+          "Applies only to the landlord",
           "Must be checked before you start"
         ],
         "answer": "D"
@@ -6190,9 +6184,9 @@
         "question": "Pricing a home visit should include",
         "options": [
           "Travel, time and materials",
-          "Only a guess",
-          "The customer's PIN",
-          "Nothing"
+          "Only the parts",
+          "Only the time, with travel left out",
+          "A round figure with no list"
         ],
         "answer": "A"
       },
@@ -6690,23 +6684,19 @@
     ],
     "it_practical": [
       {
-        "question": "IT practical. Each candidate does these questions separately.",
+        "question": "Microsoft Excel: stationery sales and formulas. Use your candidate-specific practical paper.",
         "steps": [
-          "Enter the five items with quantity and rate. Value is quantity multiplied by rate.",
-          "Format the value column with two decimal places.",
-          "Use AutoSum for the total of the value column.",
-          "For a salary below 2,500, HRA is 10 percent. For 2,500 or more, HRA is 25 percent. Enter Vyshnavi, Madhu and Swapna.",
-          "Write the HRA formula for the first salary and copy it down the column.",
-          "For SHI and UGH, the balance target is target minus achieved, and the amount required is balance multiplied by cost.",
-          "Rename the sheet to Sales and save the workbook."
+          "Enter the five stationery items and figures on your practical paper. Save with the file name given there. Columns: Item, Qty, Rate, Value. Value is Qty times Rate; show two decimal places.",
+          "Total is SUM of Value. Highest and lowest Value use MAX and MIN. Count quantities above 5 with COUNTIF.",
+          "Discount is IF with AND: 5 percent of Total only when Total is at least 1500 and every Qty is at least 3; otherwise 0.",
+          "Net is Total minus Discount. Use formulas, not typed totals.",
+          "Each item's share is Value divided by Total, shown as a percentage. Keep the Total cell fixed when copying the formula.",
+          "Use conditional formatting to turn Qty below 3 red. Freeze the header row and name the sheet Sales."
         ],
         "points": [
-          "Value is quantity multiplied by rate",
-          "The value column is formatted and the total uses AutoSum or SUM",
-          "HRA is 10 percent below 2,500 and 25 percent at 2,500 or more",
-          "The HRA formula was copied down and the row references changed",
-          "The target rows use balance target and amount required",
-          "The sheet is named Sales and the file is saved"
+          "Names, figures and file names match the candidate's practical paper",
+          "Office operations and formulas are completed as instructed",
+          "Files are saved and open correctly"
         ]
       }
     ],
@@ -6827,9 +6817,9 @@
         "question": "A signal level meter measures",
         "options": [
           "Signal strength",
-          "Typing speed",
-          "Room paint",
-          "Invoice tax"
+          "The length of a copper pair only",
+          "The voltage of the adapter only",
+          "The speed promised on the bill"
         ],
         "answer": "A"
       },
@@ -6856,9 +6846,9 @@
       {
         "question": "Traceroute shows",
         "options": [
-          "The T568B colours",
-          "The lunch menu",
-          "The font",
+          "The pair colours at the plug",
+          "The Wi-Fi password",
+          "The DNS name only",
           "The path traffic takes"
         ],
         "answer": "D"
@@ -7046,10 +7036,10 @@
       {
         "question": "Do not bend a fibre patch lead",
         "options": [
-          "Into a decoration",
+          "In a loose coil larger than the stated radius",
           "Sharply around a corner",
-          "Only when the tester passes",
-          "Into a knot"
+          "Along the route shown on the drawing",
+          "Only at the connector, with no tight loop"
         ],
         "answer": "B"
       },
@@ -7077,9 +7067,9 @@
         "question": "If every device fails, check",
         "options": [
           "The common power and the WAN side first",
-          "Only one phone wallpaper",
-          "Only the Word header",
-          "Only the chart colour"
+          "Only the phone that failed first",
+          "Only the Wi-Fi name on one laptop",
+          "Only the cable of the device nearest you"
         ],
         "answer": "A"
       },
@@ -7106,9 +7096,9 @@
       {
         "question": "After a repair, tell the customer",
         "options": [
-          "Nothing",
-          "Only a joke",
-          "Their password in the hallway",
+          "Only that the lamp is green",
+          "The fault, but not what they should see now",
+          "The password again, in a loud common area",
           "What you found and what they should see now"
         ],
         "answer": "D"
@@ -7171,8 +7161,8 @@
         "question": "A short-term goal is",
         "options": [
           "A wish with no date",
-          "Another person's PIN",
-          "A rumour",
+          "Another person's target",
+          "A result with no step",
           "Something you can finish soon"
         ],
         "answer": "D"
@@ -7190,10 +7180,10 @@
       {
         "question": "A resume should list",
         "options": [
-          "Jokes",
+          "Only a photograph",
           "Training, skills and contact details",
-          "Passwords",
-          "Customer addresses"
+          "A classmate's projects",
+          "The customer's address as your own"
         ],
         "answer": "B"
       },
@@ -7261,9 +7251,9 @@
         "question": "An entitlement or benefit is",
         "options": [
           "Something the job or law provides",
-          "A rumour",
-          "A PIN",
-          "A font"
+          "A favour you must not ask about",
+          "A payment with no rule",
+          "A promise a classmate heard"
         ],
         "answer": "A"
       },
@@ -7290,9 +7280,9 @@
       {
         "question": "A job portal is used to",
         "options": [
-          "Crimp cable",
-          "Test OTDR",
-          "Store customer PINs",
+          "Store your passwords",
+          "Post a customer's documents",
+          "Read vacancies without applying",
           "Find vacancies and apply"
         ],
         "answer": "D"
@@ -7301,9 +7291,9 @@
         "question": "Before an interview, revise",
         "options": [
           "Your trade and your own training",
-          "Nothing",
-          "Only jokes",
-          "Someone else's certificate"
+          "Only the centre's name",
+          "A classmate's project as your own",
+          "The questions, but not your own examples"
         ],
         "answer": "A"
       },
@@ -7341,9 +7331,9 @@
         "question": "A cover note or application says",
         "options": [
           "Which job you want and why you fit",
-          "Your bank PIN",
-          "A poem only",
-          "Nothing"
+          "Only 'I want a job'",
+          "The job name, but not why you fit",
+          "Your bank details in the first line"
         ],
         "answer": "A"
       },
@@ -7390,10 +7380,10 @@
       {
         "question": "Sector knowledge means",
         "options": [
-          "You only know jokes",
+          "You know every trade a little",
           "You know the broadband trade you trained for",
-          "You know nothing",
-          "You hide the trade"
+          "You know the tools but not the service",
+          "You can name the trade but not the work"
         ],
         "answer": "B"
       },
@@ -7483,9 +7473,9 @@
         "question": "A template saves",
         "options": [
           "Time on the next similar document",
-          "Fibre",
-          "PoE",
-          "Nothing useful"
+          "The need to read the finished page",
+          "The customer's details from the last job into this one",
+          "A copy that you need not check"
         ],
         "answer": "A"
       },
@@ -7592,9 +7582,9 @@
       {
         "question": "Three bullets on a repair slide can list",
         "options": [
-          "Only jokes",
-          "Only PINs",
-          "Only fonts",
+          "Only the customer's name",
+          "Only the tool you carried",
+          "The fault, but not the result",
           "The fault, the check and the result"
         ],
         "answer": "D"
@@ -7774,10 +7764,10 @@
       {
         "question": "A return or complaint policy",
         "options": [
-          "Is a joke",
-          "Is a PIN",
+          "Shown only if the customer asks twice",
+          "Changed after the payment",
           "Tells the customer what you will do",
-          "Is a secret"
+          "Kept in the office and not explained"
         ],
         "answer": "C"
       },
@@ -7814,10 +7804,10 @@
       {
         "question": "A workflow is",
         "options": [
-          "A font",
-          "A PIN",
+          "The price of the job",
+          "The name of the customer",
           "The order of steps in a job",
-          "A rumour"
+          "The tool list with no order"
         ],
         "answer": "C"
       },
@@ -7844,10 +7834,10 @@
       {
         "question": "Customer data from an online form is",
         "options": [
-          "A joke",
+          "Safe to post in the class group",
           "Private",
-          "For the class WhatsApp",
-          "For sale"
+          "Free for any shop to reuse",
+          "Useful on a public page"
         ],
         "answer": "B"
       },
@@ -7884,29 +7874,29 @@
       {
         "question": "Team conflict online should be",
         "options": [
-          "Shared as a joke",
+          "Settled in the same group chat",
           "Solved in private with facts",
-          "Posted as abuse",
-          "Ignored until a customer is insulted"
+          "Posted so the centre can take sides",
+          "Left until the customer is copied in"
         ],
         "answer": "B"
       },
       {
         "question": "A weekly review looks at",
         "options": [
-          "Nothing",
-          "PINs",
+          "Only the jobs that went well",
+          "Only the money",
           "Jobs done, money and complaints",
-          "Only likes"
+          "Only the complaints, with no figures"
         ],
         "answer": "C"
       },
       {
         "question": "A refund, if promised,",
         "options": [
-          "Can be refused with abuse",
-          "Needs no record",
-          "Is a joke",
+          "Delayed without telling the customer",
+          "Replaced with a smaller amount",
+          "Given only if the customer asks twice",
           "Must be honoured"
         ],
         "answer": "D"
@@ -7986,10 +7976,10 @@
       {
         "question": "A message you write down should include",
         "options": [
-          "Nothing",
+          "Only the caller's name",
           "Who called, why, and the number",
-          "Only a doodle",
-          "A PIN"
+          "The reason, but not the number",
+          "The caller's password"
         ],
         "answer": "B"
       },
@@ -8177,9 +8167,9 @@
         "question": "Opposite of lost (signal) in this trade is",
         "options": [
           "Restored",
-          "Hidden",
-          "Sold",
-          "Painted"
+          "Hidden from the customer",
+          "Left for the next visit",
+          "Marked as normal"
         ],
         "answer": "A"
       },
@@ -8206,9 +8196,9 @@
       {
         "question": "Best written message:",
         "options": [
-          "???",
-          "PIN 1234",
-          "Nothing.",
+          "No service.",
+          "Called. Do something.",
+          "Ravi. Later.",
           "Ravi called at 3 pm. No service. Number 98xxxxxx."
         ],
         "answer": "D"
@@ -8258,27 +8248,23 @@
     ],
     "it_practical": [
       {
-        "question": "IT practical. Each candidate does these questions separately.",
+        "question": "Microsoft PowerPoint: a general-topic presentation. Use your candidate-specific practical paper.",
         "steps": [
-          "Create a blank presentation and save it as a PowerPoint file.",
-          "On slide 1, type a title about a broadband fault.",
-          "Insert a second slide with a title and one picture.",
-          "Add a third slide with three bullet points about the repair.",
-          "Open Slide Master and change the title font.",
-          "Add your name in the footer of every slide.",
-          "Switch to Slide Sorter, then back to Normal.",
-          "Run the slide show from the beginning.",
-          "Add a fourth slide with a table of the fault, the check and the result.",
+          "Create a blank presentation and save with the file name on your practical paper.",
+          "On slide 1, use the general topic and group number on your practical paper.",
+          "Slide 2 has a title and one picture, aligned to the centre of the slide.",
+          "Slide 3 has three bullets that appear one after another. Use an animation. Do not make three slides.",
+          "Slide 4 is a table with Activity, Time and Goal. Put a hyperlink on slide 1 that jumps to slide 4.",
+          "Open Slide Master, change the title font, and put your name in the footer of every slide.",
+          "On slide 1, write one speaker note introducing your topic to the audience.",
           "Apply a theme, then confirm the Slide Master title font is still the one you set.",
-          "Delete one spare slide and check that the slide show still starts on slide 1.",
-          "Save the presentation again after these changes."
+          "Hide one spare slide. The show starts on slide 1 and skips the hidden slide.",
+          "Use Slide Sorter, return to Normal, and run the show."
         ],
         "points": [
-          "The file is a saved PowerPoint presentation",
-          "Slide 1 has a title, slide 2 has a title and a picture, slide 3 has three bullets",
-          "Slide Master was used to change the title font",
-          "The candidate's name is in the footer",
-          "Slide Sorter and Normal were both used, and the slide show runs"
+          "Names, figures and file names match the candidate's practical paper",
+          "Office operations and formulas are completed as instructed",
+          "Files are saved and open correctly"
         ]
       }
     ]
@@ -8292,9 +8278,9 @@
       {
         "question": "Before laying cable, the technician should",
         "options": [
-          "Cut all wires",
-          "Skip safety",
-          "Hide the route",
+          "Crimp both ends before the route is known",
+          "Fix the route without looking at the power points",
+          "Drill first and survey after",
           "Survey the site"
         ],
         "answer": "D"
@@ -8386,10 +8372,10 @@
       {
         "question": "Constitutional values in the workplace include",
         "options": [
-          "Forced labour",
-          "Abuse",
+          "Extra work with no pay for one group",
+          "A rule that applies only to new trainees",
           "Respect and equality",
-          "Discrimination"
+          "A harder test for one group"
         ],
         "answer": "C"
       },
@@ -8476,9 +8462,9 @@
       {
         "question": "Your goal after training should be",
         "options": [
-          "Blank",
-          "Someone else's life",
-          "A joke",
+          "Any work, with no skill named",
+          "A job you have not prepared for",
+          "To finish without a written plan",
           "Specific, such as a technician job or a small service"
         ],
         "answer": "D"
@@ -8527,29 +8513,29 @@
         "question": "Gender sensitivity means",
         "options": [
           "No harassment and equal chance to learn",
-          "Jokes about women",
-          "Extra punishment",
-          "Silence when someone is insulted"
+          "Protecting women by keeping them off the tools",
+          "A joke if nobody complains",
+          "Silence when a classmate is insulted"
         ],
         "answer": "A"
       },
       {
         "question": "A resume photo, if used, should be",
         "options": [
-          "Blank sunglasses at night",
+          "A group photo from a function",
           "Formal and recent",
-          "A joke",
-          "A group party"
+          "An old photo in casual dress",
+          "A photo with sunglasses"
         ],
         "answer": "B"
       },
       {
         "question": "During OJT you represent",
         "options": [
-          "Only your friend",
-          "A rumour",
+          "Only your friend on the same site",
+          "Only yourself, not the centre",
           "Your centre and yourself",
-          "Nobody"
+          "The employer, so the centre's rules can be skipped"
         ],
         "answer": "C"
       },
@@ -8616,10 +8602,10 @@
       {
         "question": "A customer who is angry still deserves",
         "options": [
-          "A joke",
+          "A short argument so they understand",
           "A calm, factual reply",
-          "Abuse",
-          "A hung-up call"
+          "Silence until they leave",
+          "A promise you cannot keep"
         ],
         "answer": "B"
       },
@@ -8698,9 +8684,9 @@
       {
         "question": "A photo of a customer's ID should be",
         "options": [
-          "Posted in the class group",
-          "Used as a joke",
-          "Sold",
+          "Sent to the class group if the photo is clear",
+          "Kept on your phone with no lock",
+          "Shown to the next customer as a sample",
           "Taken only if the job requires it, and kept private"
         ],
         "answer": "D"
@@ -8718,10 +8704,10 @@
       {
         "question": "A software update on a phone",
         "options": [
-          "Is a rumour",
+          "Can be skipped if the phone still opens",
           "Can close security holes",
-          "Always deletes your name",
-          "Crimps cable"
+          "Always removes your files",
+          "Is only for a new phone"
         ],
         "answer": "B"
       },
@@ -8741,9 +8727,9 @@
         "question": "Innovation means",
         "options": [
           "A useful new or improved way of working",
-          "Copying a PIN",
-          "A fake bill",
-          "A rumour"
+          "A new name for the same unsafe step",
+          "A faster step that skips a test",
+          "A change the customer did not need"
         ],
         "answer": "A"
       },
@@ -8800,10 +8786,10 @@
       {
         "question": "Before taking a loan, check",
         "options": [
-          "Nothing",
-          "A WhatsApp forward",
+          "Only the amount you receive",
+          "Only the agent's name",
           "The repayment and whether you can pay",
-          "Only the smile of the agent"
+          "A forwarded message about the rate"
         ],
         "answer": "C"
       },
@@ -8821,9 +8807,9 @@
         "question": "A partner who brings tools is providing",
         "options": [
           "A resource",
-          "A rumour",
-          "A fault",
-          "A font"
+          "A favour you need not record",
+          "A cost the business can ignore",
+          "A skill, even if the tools stay his"
         ],
         "answer": "A"
       },
@@ -8840,10 +8826,10 @@
       {
         "question": "A problem worth solving is",
         "options": [
-          "A secret",
-          "A joke",
+          "One only you find interesting",
+          "One nobody will pay to solve",
           "One many customers actually have",
-          "One you invented with no users"
+          "One every shop has already solved"
         ],
         "answer": "C"
       },
@@ -8910,20 +8896,20 @@
       {
         "question": "Safety innovation means",
         "options": [
-          "A joke",
+          "A faster way that removes a guard",
           "A better way that is also safer",
-          "Skipping guards to be fast",
-          "A rumour"
+          "A new tool used with no training",
+          "A shortcut that saves time and adds risk"
         ],
         "answer": "B"
       },
       {
         "question": "A record of complaints is",
         "options": [
-          "A PIN list",
-          "Useless",
+          "A list of customer passwords",
+          "A file you keep but never read",
           "A source of improvement",
-          "A shame to burn"
+          "A record you show to other customers"
         ],
         "answer": "C"
       },
@@ -8970,9 +8956,9 @@
       {
         "question": "A simple innovation log notes",
         "options": [
-          "Only a dream",
-          "PINs",
-          "Nothing",
+          "Only the idea",
+          "The idea and the test, but not the result",
+          "The result, but not what you tried",
           "The idea, the test and the result"
         ],
         "answer": "D"
@@ -9003,9 +8989,9 @@
         "question": "A form should be filled in",
         "options": [
           "Block letters if asked, and truthfully",
-          "With a joke",
-          "With a friend's Aadhaar",
-          "Blank"
+          "In a hurry, with a guessed date",
+          "With a classmate's number if you forget yours",
+          "With the required boxes left for later"
         ],
         "answer": "A"
       },
@@ -9222,10 +9208,10 @@
       {
         "question": "If a column does not apply, write",
         "options": [
-          "A PIN",
-          "Someone else's number",
+          "A dash, even when the form says NA",
+          "Zero, even when the form says Nil",
           "NA or Nil, if that is the instruction",
-          "A joke"
+          "Leave it blank when the form says to write NA"
         ],
         "answer": "C"
       },
@@ -9352,46 +9338,19 @@
     ],
     "it_practical": [
       {
-        "question": "Word exercise. Each candidate does this separately.",
+        "question": "Microsoft Word, Excel and PowerPoint: community survey, mail merge and a computer-skills presentation.",
         "steps": [
-          "Open Word.",
-          "Type the heading Job card, then Customer, Fault, Action taken, and Result.",
-          "Fill the four lines from the broadband practical.",
-          "Save the document as job-card."
+          "In Excel, reproduce the community survey sheet on your practical paper, using its names and house counts. Keep location vertical and names, days and counts horizontal.",
+          "Total houses is SUM of the house counts on this page. Do not type the total. Freeze the header row.",
+          "Mail merge a Word letter from that workbook using the names on your practical paper. Save with the file name given there.",
+          "Make a PowerPoint presentation of at least 10 slides using the titles and file name on your practical paper.",
+          "Open Slide Master and change the title font. Put your name in every footer.",
+          "Write one speaker note on slide 1. Put a hyperlink on slide 1 that jumps to Thank you. Run the show from slide 1."
         ],
         "points": [
-          "The Excel file uses the booth layout on that candidate's paper",
-          "Booth, team, three members, location, and day-wise house owners match that paper",
-          "The mail merge uses that workbook and is saved with the file name on the paper"
-        ]
-      },
-      {
-        "question": "Excel exercise. Each candidate does this separately.",
-        "steps": [
-          "Open Excel.",
-          "In row 1 type Check, Result.",
-          "Enter five checks: Power, ONT, Router, Cable, Wi-Fi. Mark each Result Pass or Fail.",
-          "Use COUNTIF to count the Pass rows. Save the workbook as visit-checks."
-        ],
-        "points": [
-          "The sheet has Booth Number, Team Number, team members and Booth Location",
-          "Day 1, Day 2 and Day 3 each have area A and area B, a house owner and the number of houses",
-          "The names and numbers are the ones printed for that candidate",
-          "The workbook is saved with the file name on the paper"
-        ]
-      },
-      {
-        "question": "PowerPoint exercise. Each candidate does this separately.",
-        "steps": [
-          "Create a presentation of at least 10 slides and save it with the file name on the practical paper.",
-          "Use the same 10 slide titles on every paper. Slide 1 is Completed 3 months of DDU-GKY training.",
-          "Put the candidate's name in the footer and run the slide show."
-        ],
-        "points": [
-          "The presentation has at least 10 slides and is saved with the file name on that candidate's paper",
-          "The topic is the same for every candidate: Completed 3 months of DDU-GKY training",
-          "The 10 slide titles match the practical paper",
-          "The candidate's name is in the footer and the slide show runs"
+          "Names, figures and file names match the candidate's practical paper",
+          "Office operations and formulas are completed as instructed",
+          "Files are saved and open correctly"
         ]
       }
     ],

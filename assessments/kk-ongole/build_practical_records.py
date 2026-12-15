@@ -208,22 +208,23 @@ MONTHLY_IT_QUESTIONS = {
 
 
 def monthly1_word(person: dict) -> dict:
-    shift = 0 if person["batch"] == BATCHES[0] else 17
-    name, course, fee, duration, town = M1_WORD_JOBS[(person["serial"] - 1 + shift) % len(M1_WORD_JOBS)]
-    filename = f"letter-{person['batch'][-3:]}-{person['serial']:02d}.docx"
-    steps = list(MONTHLY_IT_QUESTIONS["monthly-1"])
-    steps[0] = (
-        f"In Word, type one application letter for {name} of {town}. "
-        f"The course is {course}, fee {fee}, duration {duration}. Save it as {filename}."
-    )
-    steps[3] = (
-        f"Insert a table with Name, Course, Fee and Duration, and fill one row for {name}: "
-        f"{course}, {fee}, {duration}."
-    )
-    steps[6] = f"Bold the course name {course} and italicise the town {town}."
+    index = _it_index(person)
+    name, course, fee, duration, town = M1_WORD_JOBS[index % len(M1_WORD_JOBS)]
+    fee = f"{int(fee.replace(',', '')) + index * 25:,}"
+    filename = f"application-{person['batch'][-3:]}-{person['serial']:02d}.docx"
+    steps = [
+        f"In Word, write a course admission application for {name} from {town}. Save it as {filename}.",
+        "Header: your own name and roll number. Footer: the page number and the file name.",
+        "Make Application into Heading 1. Set 1.5 line spacing on the body only, not on the heading.",
+        f"Table columns Name, Course, Fee, Duration. Shade only the header row. Enter {name}, {course}, Rs {fee}, {duration}.",
+        "A4, every margin 2 cm. Insert the date as a date field, not as typed text. Close with Yours faithfully.",
+        "Bold the course name, italicise the town, and underline the fee.",
+        "Number four learning goals: typing, document formatting, calculations, and presentations. Change only the last item into a bullet.",
+        "Add a page border. Print preview must stay on one page.",
+    ]
     return {
         "marks": 25,
-        "source": "Word only — first 30 days. This letter is only yours.",
+        "source": "Microsoft Word. This application and fee are only yours.",
         "steps": steps,
         "grid": None,
         "viva": [],
@@ -231,9 +232,10 @@ def monthly1_word(person: dict) -> dict:
 
 
 def _it_index(person: dict) -> int:
-    """A different number for each of the 69 candidates."""
-    base = 0 if person["batch"] == BATCHES[0] else 40
-    return base + person["serial"] - 1
+    """Stable, distinct figures for each supported batch and candidate serial."""
+    batches = ("BT26D023667", "BT26D023863", "BT26D023628", "BT26D024419",
+               "BT26D023707", "BT26D023737", "BT26D024402", "BT26D024414", "BT26D024431")
+    return batches.index(person["batch"]) * 40 + person["serial"] - 1
 
 
 # Figures from the centre Excel workbooks. Each candidate gets a different set.
@@ -308,67 +310,48 @@ M3_PLACES = ["Ongole", "Kandukur", "Addanki", "Chirala", "Podili", "Darsi", "Kan
 
 
 def monthly2_excel(person: dict) -> dict:
-    """Sales, HRA, commission, pay and target rows. The figures are only this candidate's."""
+    """General sales exercise; no trade knowledge is needed."""
     index = _it_index(person)
-    goods = []
-    for row in range(3):
-        name, qty, rate = M2_GOODS[(index + row * 2) % len(M2_GOODS)]
-        qty = qty + ((index * 11 + row * 40) % 300)
-        rate = max(4, rate + ((index + row * 3) % 7) - 3)
-        goods.append((name, qty, rate))
-    hra = []
-    for row, step in enumerate((0, 2, 4)):
-        name, role, _salary = M2_HRA[(index + step) % len(M2_HRA)]
-        if row == 0:
-            salary = 1500 + ((index * 3) % 8) * 100
-        else:
-            salary = 2500 + ((index * 5 + row * 120) % 10) * 100
-        hra.append((name, role, salary))
-    orgs = []
-    for row in range(2):
-        org = M2_ORGS[(index + row * 3) % len(M2_ORGS)]
-        target = 110 + ((index + row * 4) % 8) * 10
-        achieved = target - (15 + ((index + row) % 4) * 5)
-        cost = 15 + ((index + row * 2) % 5) * 5
-        orgs.append((org, target, achieved, cost))
-    pay = []
-    for row in range(2):
-        name, basic = M2_PAY[(index + row * 2) % len(M2_PAY)]
-        basic = 1600 + ((index * 7 + row * 90) % 14) * 100
-        pay.append((name, basic))
+    rows = [[item, str(2 + (index + row) % 9), str(20 + index % 10000 + row * 35)]
+            for row, item in enumerate(["Notebook", "Pen box", "Folder", "Marker set", "Drawing book"])]
+    gst = person["batch"] in {"BT26D023707", "BT26D023737", "BT26D024402", "BT26D024414", "BT26D024431"}
     filename = f"sales-{person['batch'][-3:]}-{person['serial']:02d}.xlsx"
-    hra_names = ", ".join(name for name, _role, _salary in hra)
-    org_names = f"{orgs[0][0]} and {orgs[1][0]}"
-    rows = [[name, str(qty), str(rate), ""] for name, qty, rate in goods]
-    rows.extend([f"{name}, {role}", "", str(salary), ""] for name, role, salary in hra)
-    rows.extend([org, f"target {target}, achieved {achieved}", f"cost {cost}", ""] for org, target, achieved, cost in orgs)
-    rows.extend([f"{name} pay", f"basic {basic}", "", ""] for name, basic in pay)
     return {
         "marks": 25,
-        "source": "Excel. These figures are only yours.",
+        "source": "Microsoft Excel. These sales figures are only yours.",
         "steps": [
-            "Enter the items on this page. Value is quantity multiplied by rate. Show two decimal places and AutoSum the value column.",
-            "Commission is 5 percent up to 1,000, 7 percent from 1,000 to 2,000, 10 percent above 2,000, and 12 percent above 5,000.",
-            f"HRA is 10 percent below 2,500 and 25 percent at 2,500 or more. Enter {hra_names}. Copy the formula down.",
-            f"For {org_names}, balance target is target minus achieved, and amount required is balance multiplied by cost.",
-            "For the pay rows, DA is 40 percent of basic and HRA is 15 percent of basic. Gross is basic plus DA plus HRA. PF is 4 percent of gross. Net is gross minus PF.",
-            f"Rename the sheet to Sales and save the workbook as {filename}.",
+            f"Enter the five items below. Save as {filename}. Columns: Item, Qty, Rate, Value. Value is Qty times Rate; show two decimal places.",
+            "Total is SUM of Value. Highest and lowest Value use MAX and MIN. Count quantities above 5 with COUNTIF.",
+            "Discount is IF with AND: 5 percent of Total only when Total is at least 1500 and every Qty is at least 3; otherwise 0.",
+            ("GST is 18 percent of Total. Net is Total plus GST minus Discount, in one formula." if gst else "Net is Total minus Discount. Use formulas, not typed totals."),
+            "Each item's share is Value divided by Total, shown as a percentage. Keep the Total cell fixed when copying the formula.",
+            "Use conditional formatting to turn Qty below 3 red. Freeze the header row and name the sheet Sales.",
         ],
-        "grid": (["Item / Name", "Qty, job or target", "Rate, salary or cost", "Result"], rows),
+        "grid": (["Item", "Qty", "Rate"], rows),
         "viva": [],
     }
 
 
 def monthly3_ppt(person: dict) -> dict:
     index = _it_index(person)
-    title = f"{M3_FAULTS[index % len(M3_FAULTS)]} in {M3_PLACES[index % len(M3_PLACES)]}"
-    filename = f"fault-{person['batch'][-3:]}-{person['serial']:02d}.pptx"
-    steps = list(MONTHLY_IT_QUESTIONS["monthly-3"])
-    steps[0] = f"Create a blank presentation and save it as {filename}."
-    steps[1] = f"On slide 1, type this title: {title}."
+    topics = ["My learning goals", "Healthy daily habits", "Time management", "A library visit", "Teamwork", "Protecting the environment"]
+    title = f"{topics[index % len(topics)]} - Group {index + 1}"
+    filename = f"presentation-{person['batch'][-3:]}-{person['serial']:02d}.pptx"
+    steps = [
+        f"Create a blank presentation and save it as {filename}.",
+        f"On slide 1, type this title: {title}.",
+        "Slide 2 has a title and one picture, aligned to the centre of the slide.",
+        "Slide 3 has three bullets that appear one after another. Use an animation. Do not make three slides.",
+        "Slide 4 is a table with Activity, Time and Goal. Put a hyperlink on slide 1 that jumps to slide 4.",
+        "Open Slide Master, change the title font, and put your name in the footer of every slide.",
+        "On slide 1, write one speaker note introducing your topic to the audience.",
+        "Apply a theme, then confirm the Slide Master title font is still the one you set.",
+        "Hide one spare slide. The show starts on slide 1 and skips the hidden slide.",
+        "Use Slide Sorter, return to Normal, and run the show.",
+    ]
     return {
         "marks": 25,
-        "source": "PowerPoint. This title is only yours.",
+        "source": "Microsoft PowerPoint. This presentation title is only yours.",
         "steps": steps,
         "grid": (
             ["Slide", "What you put on it"],
@@ -517,8 +500,9 @@ def prefinal_survey(person: dict) -> dict:
         "marks": 25,
         "source": "Microsoft Excel. Make this sheet in the same layout. These names are only yours.",
         "steps": [
-            f"Create this sheet in Excel in the same layout. The booth location is vertical. Names, days and house counts are horizontal. Save it as booth-{stem}.xlsx.",
-            f"Use that workbook for a mail merge and save the merged letter as merge-{stem}.docx.",
+            f"Create this sheet in the same layout. The booth location is vertical. Names, days and house counts are horizontal. Save it as booth-{stem}.xlsx.",
+            "Total houses is SUM of the house counts on this page. Do not type the total. Freeze the header row.",
+            f"Mail merge from that workbook. Save the letter as merge-{stem}.docx. Use the names on this page.",
         ],
         "survey": booths,
         "viva": [],
@@ -532,7 +516,7 @@ PREFINAL_SLIDES = [
     "What I learned in month 1",
     "What I learned in month 2",
     "What I learned in month 3",
-    "Broadband practical work",
+    "My computer skills",
     "Word, Excel and PowerPoint",
     "What I will do after training",
     "Thank you",
@@ -546,8 +530,9 @@ def prefinal_ppt(person: dict) -> dict:
         "marks": 25,
         "source": "Microsoft PowerPoint. The topic is the same for every candidate. Make at least 10 slides.",
         "steps": [
-            f"Create a presentation of at least 10 slides and save it as {filename}.",
-            "Use the slide titles below. Put your name in the footer and run the slide show.",
+            f"Create a presentation of at least 10 slides and save it as {filename}. Use the titles below.",
+            "Open Slide Master and change the title font. Put your name in every footer.",
+            "Write one speaker note on slide 1. Put a hyperlink on slide 1 that jumps to Thank you. Run the show from slide 1.",
         ],
         "slides": list(PREFINAL_SLIDES),
         "viva": [],
@@ -556,6 +541,67 @@ def prefinal_ppt(person: dict) -> dict:
 
 def prefinal_it(person: dict) -> list[dict]:
     return [prefinal_survey(person), prefinal_ppt(person)]
+
+
+def office_tasks(person: dict, test: str) -> list[dict]:
+    return {
+        "monthly-1": lambda: [monthly1_word(person)],
+        "monthly-2": lambda: [monthly2_excel(person)],
+        "monthly-3": lambda: [monthly3_ppt(person)],
+        "prefinal": lambda: prefinal_it(person),
+    }[test]()
+
+
+def office_question(test: str, *, guntur: bool = False) -> dict:
+    """The question-bank version of the candidate-specific Office exercise."""
+    person = {"batch": "BT26D023737" if guntur else BATCHES[0], "serial": 1}
+    tasks = office_tasks(person, test)
+    steps = []
+    for item in tasks:
+        steps.extend(item["steps"])
+    # The PDF carries the actual candidate's names, figures and file names.
+    if test == "monthly-1":
+        steps[0] = "Write a course admission application using the name, town, course, fee and duration on your practical paper. Save with the file name given there."
+        steps[3] = "Insert a table: Name, Course, Fee, Duration. Shade only the header row and enter the row on your practical paper."
+    elif test == "monthly-2":
+        steps[0] = "Enter the five stationery items and figures on your practical paper. Save with the file name given there. Columns: Item, Qty, Rate, Value. Value is Qty times Rate; show two decimal places."
+    elif test == "monthly-3":
+        steps[0] = "Create a blank presentation and save with the file name on your practical paper."
+        steps[1] = "On slide 1, use the general topic and group number on your practical paper."
+    else:
+        steps[0] = "In Excel, reproduce the community survey sheet on your practical paper, using its names and house counts. Keep location vertical and names, days and counts horizontal."
+        steps[2] = "Mail merge a Word letter from that workbook using the names on your practical paper. Save with the file name given there."
+        steps[3] = "Make a PowerPoint presentation of at least 10 slides using the titles and file name on your practical paper."
+    return {
+        "question": {
+            "monthly-1": "Microsoft Word: course admission application. Use your candidate-specific practical paper.",
+            "monthly-2": "Microsoft Excel: stationery sales and formulas. Use your candidate-specific practical paper.",
+            "monthly-3": "Microsoft PowerPoint: a general-topic presentation. Use your candidate-specific practical paper.",
+            "prefinal": "Microsoft Word, Excel and PowerPoint: community survey, mail merge and a computer-skills presentation.",
+        }[test],
+        "steps": steps,
+        "points": ["Names, figures and file names match the candidate's practical paper", "Office operations and formulas are completed as instructed", "Files are saved and open correctly"],
+    }
+
+
+def office_story(person: dict, test: str, style: dict) -> list:
+    from reportlab.platypus import Paragraph, Spacer
+    from reportlab.lib.units import mm
+
+    story = [_bar("IT PRACTICAL | 25 MARKS", style), Spacer(1, mm)]
+    for number, task in enumerate(office_tasks(person, test), 1):
+        story.append(Paragraph(f"<b>Q{number}.</b> {_pdf_esc(task['source'])}", style["q"]))
+        for step_number, step in enumerate(task["steps"], 1):
+            story.append(Paragraph(f"{step_number}. {_pdf_esc(step)}", style["q"]))
+        if task.get("survey"):
+            story.append(_survey_table(task["survey"], style))
+        elif task.get("slides"):
+            story.append(_slide_list(task["slides"], style))
+        elif task.get("grid"):
+            story.append(_blank_table(*task["grid"], style))
+        story.append(Spacer(1, mm))
+    story.append(_marks_box(25, style))
+    return story
 
 
 def monthly1_scenario(person: dict) -> str:

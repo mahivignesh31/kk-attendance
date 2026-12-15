@@ -97,7 +97,13 @@ export default function Layout({ onSignedOut }) {
   const darsiPapers =
     (openBatch === "BT26D023628" || openBatch === "BT26D024419") &&
     /darsi/i.test(openCentre);
-  const centrePapers = ongolePapers || darsiPapers;
+  const gunturPapers =
+    (openBatch === "BT26D023707" || openBatch === "BT26D023737" || openBatch === "BT26D024402") &&
+    /kkerds/i.test(openCentre) &&
+    /guntur/i.test(openCentre);
+  const smseGunturPapers =
+    (openBatch === "BT26D024414" || openBatch === "BT26D024431") && /smse/i.test(openCentre) && /guntur/i.test(openCentre);
+  const centrePapers = ongolePapers || darsiPapers || gunturPapers || smseGunturPapers;
   const links = (centreLogin
     ? LINKS.filter(([to]) => to !== "/settings" && to !== "/centres" && to !== "/sync")
     : LINKS
