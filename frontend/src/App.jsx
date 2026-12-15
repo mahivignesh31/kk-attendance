@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
-import Dashboard from "./pages/Dashboard";
-import Centres from "./pages/Centres";
-import CentreDetail from "./pages/CentreDetail";
-import Matrix from "./pages/Matrix";
-import Candidates from "./pages/Candidates";
-import CandidateProfile from "./pages/CandidateProfile";
-import SyncPage from "./pages/SyncPage";
-import Settings from "./pages/Settings";
-import Assessments from "./pages/Assessments";
 import Login from "./pages/Login";
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Centres = lazy(() => import("./pages/Centres"));
+const CentreDetail = lazy(() => import("./pages/CentreDetail"));
+const Matrix = lazy(() => import("./pages/Matrix"));
+const Candidates = lazy(() => import("./pages/Candidates"));
+const CandidateProfile = lazy(() => import("./pages/CandidateProfile"));
+const SyncPage = lazy(() => import("./pages/SyncPage"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Assessments = lazy(() => import("./pages/Assessments"));
 import { api } from "./api";
 
 export default function App() {

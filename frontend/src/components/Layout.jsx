@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
 import { Building2, ClipboardList, Grid3X3, LayoutDashboard, LogOut, Menu, RefreshCw, Settings, Users, X } from "lucide-react";
 import { api } from "../api";
@@ -249,7 +249,9 @@ export default function Layout({ onSignedOut }) {
           </div>
         )}
         <main className="px-4 py-6 md:px-8">
-          <Outlet key={boot?.batch?.batch_code || "none"} />
+          <Suspense fallback={<p className="text-sm text-ink-soft">Loading…</p>}>
+            <Outlet key={boot?.batch?.batch_code || "none"} />
+          </Suspense>
         </main>
       </div>
     </div>

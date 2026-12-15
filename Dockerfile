@@ -34,15 +34,18 @@ RUN apt-get update \
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
-COPY backend /app/backend
+# Frontend packages only reinstall when package.json changes.
+COPY frontend/package.json frontend/package-lock.json /app/frontend/
+WORKDIR /app/frontend
+RUN npm install
 COPY frontend /app/frontend
-COPY assessments /app/assessments
+RUN npm run build
+
 COPY deploy /app/deploy
 COPY scripts/start-online.sh /app/scripts/start-online.sh
 RUN chmod +x /app/scripts/start-online.sh
-
-WORKDIR /app/frontend
-RUN npm install && npm run build
+COPY backend /app/backend
+COPY assessments /app/assessments
 
 WORKDIR /app/backend
 EXPOSE 8000
