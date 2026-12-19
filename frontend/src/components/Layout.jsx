@@ -21,16 +21,12 @@ export default function Layout({ onSignedOut }) {
   useEffect(() => {
     let active = true;
     const load = () => {
-      Promise.all([
-        api("/api/bootstrap"),
-        api("/api/centres").catch(() => ({ centres: [] })),
-      ])
-        .then(async ([data, centrePayload]) => {
+      api("/api/bootstrap")
+        .then(async (data) => {
           if (!active) return;
           const fromBoot = data.centres || [];
-          const fromList = centrePayload.centres || [];
           const byId = new Map();
-          [...fromBoot, ...fromList].forEach((row) => {
+          fromBoot.forEach((row) => {
             if (row?.id == null) return;
             byId.set(Number(row.id), { id: row.id, name: row.name, code: row.code });
           });
@@ -64,7 +60,7 @@ export default function Layout({ onSignedOut }) {
         });
     };
     load();
-    const timer = setInterval(load, 5000);
+    const timer = setInterval(load, 30000);
     return () => {
       active = false;
       clearInterval(timer);

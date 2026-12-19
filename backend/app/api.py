@@ -100,6 +100,13 @@ def health():
 
 @router.get("/bootstrap")
 def bootstrap():
+    from .response_cache import get, put
+
+    user = _user()
+    cache_key = ("bootstrap", user.get("id"), user.get("role"), user.get("centre_id"), user.get("active_batch_code"))
+    cached = get(cache_key)
+    if cached is not None:
+        return cached
     with read_conn() as conn:
         context = load_bootstrap(conn)
         count = context["candidate_count"]
@@ -175,7 +182,7 @@ def bootstrap():
                 if int(row["id"]) == int(active_centre_id):
                     active_centre = dict(row)
                     break
-    return {
+    payload = {
         "user": public_account(user),
         "batch": context["batch"],
         "batches": [dict(row) for row in batches],
@@ -197,12 +204,23 @@ def bootstrap():
         "cloud_sync_blocked": cloud_portal_sync_blocked(),
         "chrome_sync": True,
     }
+    put(cache_key, payload)
+    return payload
 
 
 @router.get("/dashboard")
 def dashboard_route(date: str | None = None):
+    from .response_cache import get, put
+
+    user = _user()
+    cache_key = ("dashboard", user.get("id"), user.get("role"), user.get("centre_id"), user.get("active_batch_code"), date or "")
+    cached = get(cache_key)
+    if cached is not None:
+        return cached
     with read_conn() as conn:
-        return dashboard(conn, date)
+        payload = dashboard(conn, date)
+    put(cache_key, payload)
+    return payload
 
 
 @router.get("/matrix")

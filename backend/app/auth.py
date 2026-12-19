@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import threading
+import time
 from datetime import timedelta
 
 from urllib.parse import urlparse
@@ -65,9 +66,30 @@ def bind_user(request: Request):
     return _local.user
 
 
+_session_cache: dict[str, tuple[float, dict]] = {}
+_session_lock = threading.Lock()
+
+
+def forget_session(token: str | None) -> None:
+    if not token:
+        return
+    with _session_lock:
+        _session_cache.pop(token, None)
+
+
+def forget_all_sessions() -> None:
+    with _session_lock:
+        _session_cache.clear()
+
+
 def session_user(token: str | None) -> dict | None:
     if not token:
         return None
+    now = time.time()
+    with _session_lock:
+        cached = _session_cache.get(token)
+        if cached and cached[0] > now:
+            return dict(cached[1])
     from .db import read_conn
 
     with read_conn() as conn:
@@ -83,7 +105,7 @@ def session_user(token: str | None) -> dict | None:
         ).fetchone()
     if row is None:
         return None
-    return {
+    user = {
         "id": row["id"],
         "username": row["username"],
         "role": row["role"] or "admin",
@@ -91,6 +113,9 @@ def session_user(token: str | None) -> dict | None:
         "centre_name": row["centre_name"],
         "active_batch_code": row["active_batch_code"] or "",
     }
+    with _session_lock:
+        _session_cache[token] = (now + 15, user)
+    return user
 
 
 def public_account(user: dict | None) -> dict | None:
@@ -309,6 +334,7 @@ def logout(request: Request):
 
         with transaction() as conn:
             conn.execute("DELETE FROM admin_sessions WHERE token = ?", (token,))
+        forget_session(token)
     response = JSONResponse({"ok": True})
     settings = cookie_settings(request)
     response.delete_cookie(

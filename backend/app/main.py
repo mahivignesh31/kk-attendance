@@ -6,6 +6,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -53,7 +54,7 @@ async def require_admin(request: Request, call_next):
     path = request.url.path
     if request.method == "OPTIONS" or not path.startswith("/api") or path in PUBLIC_API:
         return await call_next(request)
-    if session_admin(request.cookies.get(COOKIE)):
+    if await run_in_threadpool(session_admin, request.cookies.get(COOKIE)):
         return await call_next(request)
     return JSONResponse({"detail": "Sign in as the administrator."}, status_code=401)
 

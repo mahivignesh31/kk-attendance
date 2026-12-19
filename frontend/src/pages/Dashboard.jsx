@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, apiUrl } from "../api";
@@ -9,14 +9,22 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [date, setDate] = useState("");
+  const skipDateReload = useRef(false);
 
   useEffect(() => {
+    if (skipDateReload.current) {
+      skipDateReload.current = false;
+      return;
+    }
     const query = date ? `?date=${date}` : "";
     api(`/api/dashboard${query}`)
       .then((payload) => {
         setData(payload);
         setError("");
-        if (!date && payload.selected_date) setDate(payload.selected_date);
+        if (!date && payload.selected_date) {
+          skipDateReload.current = true;
+          setDate(payload.selected_date);
+        }
       })
       .catch((err) => setError(err.message));
   }, [date]);

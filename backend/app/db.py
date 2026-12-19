@@ -401,6 +401,11 @@ def transaction() -> Iterator[sqlite3.Connection]:
         try:
             yield conn
             conn.commit()
+            from .auth import forget_all_sessions
+            from .response_cache import bump
+
+            bump()
+            forget_all_sessions()
         except Exception:
             conn.rollback()
             raise
