@@ -1,0 +1,14 @@
+name: Keep the free API awake
+
+on:
+  schedule:
+    # Every 10 minutes. The free server sleeps after 15 minutes with no visit.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open the attendance API
+        run: curl -fsS --max-time 90 https://kk-attendance-y80e.onrender.com/api/health
