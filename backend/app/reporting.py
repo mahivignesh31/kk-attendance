@@ -161,6 +161,33 @@ def load_context(conn: sqlite3.Connection) -> dict:
     }
 
 
+def load_bootstrap(conn: sqlite3.Connection) -> dict:
+    """Batch, rules, and candidate count. The header poll does not need every punch."""
+    scoped = _centre_batch(conn)
+    batch = dict(scoped if scoped is not None else (get_json(conn, "batch") or {}))
+    rules = validate_rules(get_json(conn, "rules") or {})
+    code = batch.get("batch_code")
+    batch_row = conn.execute(
+        "SELECT id FROM batches WHERE batch_code = ?",
+        (code,),
+    ).fetchone()
+    batch_id = batch_row["id"] if batch_row else None
+    if batch_id:
+        count = conn.execute(
+            """
+            SELECT COUNT(*) AS n FROM candidates
+            WHERE batch_id = ? OR batch_registration_number = ?
+            """,
+            (batch_id, code),
+        ).fetchone()["n"]
+    elif scoped is not None:
+        count = 0
+    else:
+        count = conn.execute("SELECT COUNT(*) AS n FROM candidates").fetchone()["n"]
+    batch["planned_classroom_days"] = _planned_days_for_code(conn, code)
+    return {"batch": batch, "rules": rules, "candidate_count": int(count or 0)}
+
+
 def _stored_planned_days(row) -> int | None:
     try:
         value = row["planned_classroom_days"]

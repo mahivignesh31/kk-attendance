@@ -220,8 +220,9 @@ class _Cursor:
 
 
 class _Connection:
-    def __init__(self, conn):
+    def __init__(self, conn, shared: bool = False):
         self._conn = conn
+        self._shared = shared
 
     def _run(self, method, *args):
         try:
@@ -250,25 +251,43 @@ class _Connection:
         self._conn.rollback()
 
     def close(self):
-        self._conn.close()
+        if not self._shared:
+            self._conn.close()
 
 
 def _turso_enabled() -> bool:
     return bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))
 
 
-def connect(path: Optional[str] = None):
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if path is None and _turso_enabled():
+_remote_lock = threading.RLock()
+_remote_conn = None
+
+
+def _shared_turso():
+    global _remote_conn
+    with _remote_lock:
+        return _open_turso()
+
+
+def _open_turso():
+    global _remote_conn
+    if _remote_conn is None:
         import libsql
 
         raw = libsql.connect(
             database=os.environ["TURSO_DATABASE_URL"],
             auth_token=os.environ["TURSO_AUTH_TOKEN"],
         )
-        conn = _Connection(raw)
+        conn = _Connection(raw, shared=True)
         conn.execute("PRAGMA foreign_keys = ON")
-        return conn
+        _remote_conn = conn
+    return _remote_conn
+
+
+def connect(path: Optional[str] = None):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if path is None and _turso_enabled():
+        return _shared_turso()
     conn = sqlite3.connect(path or db_path(), timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -376,7 +395,8 @@ def ensure_defaults(conn: sqlite3.Connection) -> None:
 
 @contextmanager
 def transaction() -> Iterator[sqlite3.Connection]:
-    with _write_lock:
+    lock = _remote_lock if _turso_enabled() else _write_lock
+    with lock:
         conn = connect()
         try:
             yield conn
@@ -390,6 +410,14 @@ def transaction() -> Iterator[sqlite3.Connection]:
 
 @contextmanager
 def read_conn() -> Iterator[sqlite3.Connection]:
+    if _turso_enabled():
+        with _remote_lock:
+            conn = connect()
+            try:
+                yield conn
+            finally:
+                conn.close()
+        return
     conn = connect()
     try:
         yield conn

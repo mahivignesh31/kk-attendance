@@ -32,6 +32,7 @@ from .reporting import (
     candidate_stats,
     daily_export_rows,
     dashboard,
+    load_bootstrap,
     load_context,
     low_attendance_rows,
     matrix,
@@ -100,8 +101,8 @@ def health():
 @router.get("/bootstrap")
 def bootstrap():
     with read_conn() as conn:
-        context = load_context(conn)
-        count = len(context["candidates"])
+        context = load_bootstrap(conn)
+        count = context["candidate_count"]
         issues = conn.execute("SELECT COUNT(*) AS count FROM reconciliation_issues WHERE resolved = 0").fetchone()["count"]
         current = conn.execute("SELECT * FROM sync_history ORDER BY id DESC LIMIT 1").fetchone()
         user = _user()
@@ -1382,7 +1383,7 @@ _CENTRE_PAPERS = (
 def _paper_spec() -> dict | None:
     """The open batch's own papers. Another centre's batch does not match."""
     with read_conn() as conn:
-        context = load_context(conn)
+        context = load_bootstrap(conn)
         code = ((context.get("batch") or {}).get("batch_code") or "").strip()
         row = conn.execute(
             """
@@ -1670,20 +1671,22 @@ def download_practical_record(kind: str, candidate_id: int = 0, test: str = ""):
     """Download one candidate's practical PDF, the whole batch, or a Word, Excel, or PowerPoint record."""
     _ongole_papers_allowed()
     if kind in {"practical-pdf", "practical-pdf-all"}:
-        with read_conn() as conn:
-            context = load_context(conn)
         module = _records_module()
         if test not in module.PDF_TESTS:
             raise HTTPException(status_code=404, detail="That practical paper is not on this computer yet.")
         records_root = (_assessment_dir() / "records").resolve()
         folder = (records_root / "Practical_PDF" / test).resolve()
         if kind == "practical-pdf-all":
+            with read_conn() as conn:
+                context = load_bootstrap(conn)
             batch = (context.get("batch") or {}).get("batch_code") or ""
             spec = _paper_spec()
             if spec is None or batch not in spec["batches"]:
                 raise HTTPException(status_code=404, detail="Practical papers are prepared for this centre's broadband batches.")
             path = (folder / f"{batch}_All_candidates.pdf").resolve()
         else:
+            with read_conn() as conn:
+                context = load_context(conn)
             _batch, people = _batch_people(context)
             person = next((row for row in people if row["pk"] == candidate_id), None)
             if person is None:
