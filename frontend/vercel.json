@@ -4,7 +4,7 @@
   ],
   "build": {
     "env": {
-      "VITE_API_URL": "https://kk-attendance-production.up.railway.app"
+      "VITE_API_URL": "https://kk-attendance-y80e.onrender.com"
     }
   }
 }

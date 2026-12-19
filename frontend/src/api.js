@@ -1,8 +1,8 @@
-// Hosted Vercel frontend talks to Railway. Local :8000 must stay same-origin.
-const DEFAULT_PROD_API = "https://kk-attendance-production.up.railway.app";
+// Hosted Vercel frontend talks to the Render API. Local :8000 must stay same-origin.
+const DEFAULT_PROD_API = "https://kk-attendance-y80e.onrender.com";
 
 function resolveApiBase() {
-  // Admin Mac / local API — always same-origin, even if .env.production points at Railway.
+  // Admin Mac / local API — always same-origin, even if .env.production points at the hosted API.
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
     if (host === "localhost" || host === "127.0.0.1") return "";
