@@ -40,7 +40,7 @@ export default function Login({ onSuccess }) {
           <input className="mt-1 w-full rounded-xl border border-plum-100 px-3 py-2 text-ink" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
         </label>
         <button className="mt-6 w-full rounded-xl bg-plum-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" type="submit" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? "Starting server…" : "Sign in"}
         </button>
       </form>
     </div>

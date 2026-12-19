@@ -20,6 +20,33 @@ export function apiUrl(path) {
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithWake(url, options, hosted) {
+  const attempts = hosted ? 12 : 1;
+  let lastError = null;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(url, options);
+      if (hosted && (response.status === 502 || response.status === 503) && attempt < attempts - 1) {
+        await wait(5000);
+        continue;
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      if (!hosted || attempt === attempts - 1) break;
+      await wait(5000);
+    }
+  }
+  if (hosted) {
+    throw new Error("The server is starting. Wait one minute, then try again.");
+  }
+  throw new Error("Cannot reach the API. Start the local backend on port 8000, then try again.");
+}
+
 export async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const base = resolveApiBase();
@@ -29,12 +56,8 @@ export async function api(path, options = {}) {
   if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
-  let response;
-  try {
-    response = await fetch(apiUrl(path), { ...options, headers, credentials: "include" });
-  } catch {
-    throw new Error("Cannot reach the API. Start the local backend on port 8000, then try again.");
-  }
+  const hosted = Boolean(base);
+  const response = await fetchWithWake(apiUrl(path), { ...options, headers, credentials: "include" }, hosted);
   const type = response.headers.get("content-type") || "";
   if (!response.ok) {
     let message = response.statusText || "Request failed";
