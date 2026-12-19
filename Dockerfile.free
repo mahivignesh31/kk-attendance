@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ATTENDANCE_HEADLESS=1 \
+    ATTENDANCE_REMOTE_DISPLAY=0 \
+    ATTENDANCE_BLOCK_CLOUD_SYNC=1 \
+    PORT=8000
+
+COPY backend/requirements-free.txt /app/backend/requirements-free.txt
+RUN pip install --no-cache-dir -r /app/backend/requirements-free.txt
+
+COPY backend /app/backend
+COPY assessments /app/assessments
+
+WORKDIR /app/backend
+EXPOSE 8000
+
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -155,8 +156,119 @@ CREATE INDEX IF NOT EXISTS idx_issues_open ON reconciliation_issues(resolved, at
 """
 
 
-def connect(path: Optional[str] = None) -> sqlite3.Connection:
+class _Row:
+    """sqlite3.Row stand-in. libsql returns plain tuples."""
+
+    def __init__(self, columns: list[str], values: tuple):
+        self._columns = columns
+        self._values = tuple(values)
+        self._index = {name: index for index, name in enumerate(columns)}
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._values[self._index[key]]
+        return self._values[key]
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __len__(self):
+        return len(self._values)
+
+    def keys(self):
+        return list(self._columns)
+
+    def __contains__(self, key):
+        return key in self._index
+
+
+class _Cursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def _wrap(self, row):
+        if row is None:
+            return None
+        columns = [item[0] for item in (self._cursor.description or [])]
+        return _Row(columns, row)
+
+    def fetchone(self):
+        return self._wrap(self._cursor.fetchone())
+
+    def fetchall(self):
+        return [self._wrap(row) for row in self._cursor.fetchall()]
+
+    def fetchmany(self, size=None):
+        rows = self._cursor.fetchmany() if size is None else self._cursor.fetchmany(size)
+        return [self._wrap(row) for row in rows]
+
+    def __iter__(self):
+        for row in self.fetchall():
+            yield row
+
+    @property
+    def lastrowid(self):
+        return self._cursor.lastrowid
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+    @property
+    def description(self):
+        return self._cursor.description
+
+
+class _Connection:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def _run(self, method, *args):
+        try:
+            return method(*args)
+        except Exception as exc:
+            message = str(exc)
+            if "constraint" in message.lower() or "UNIQUE" in message:
+                raise sqlite3.IntegrityError(message) from exc
+            raise
+
+    def execute(self, sql, params=()):
+        cursor = self._run(self._conn.execute, sql, tuple(params) if params is not None else ())
+        return _Cursor(cursor)
+
+    def executemany(self, sql, params):
+        cursor = self._run(self._conn.executemany, sql, params)
+        return _Cursor(cursor)
+
+    def executescript(self, sql):
+        return self._run(self._conn.executescript, sql)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
+def _turso_enabled() -> bool:
+    return bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))
+
+
+def connect(path: Optional[str] = None):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if path is None and _turso_enabled():
+        import libsql
+
+        raw = libsql.connect(
+            database=os.environ["TURSO_DATABASE_URL"],
+            auth_token=os.environ["TURSO_AUTH_TOKEN"],
+        )
+        conn = _Connection(raw)
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
     conn = sqlite3.connect(path or db_path(), timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

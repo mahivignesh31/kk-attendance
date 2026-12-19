@@ -1,14 +1,19 @@
 services:
   - type: web
-    name: kk-attendance-api
-    runtime: python
-    rootDir: backend
+    name: kk-attendance
+    runtime: docker
     plan: free
-    buildCommand: pip install -r requirements.txt && playwright install chromium
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    region: singapore
+    dockerfilePath: ./Dockerfile.free
     healthCheckPath: /api/health
     envVars:
+      - key: ATTENDANCE_BLOCK_CLOUD_SYNC
+        value: "1"
+      - key: ATTENDANCE_REMOTE_DISPLAY
+        value: "0"
       - key: ATTENDANCE_HEADLESS
         value: "1"
-      - key: PYTHON_VERSION
-        value: "3.11.9"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
