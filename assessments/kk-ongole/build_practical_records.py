@@ -507,7 +507,7 @@ def prefinal_survey(person: dict) -> dict:
         "steps": [
             f"Create this sheet in the same layout. The booth location is vertical. Names, days and house counts are horizontal. Save it as booth-{stem}.xlsx.",
             "Total houses is SUM of the house counts on this page. Do not type the total. Freeze the header row.",
-            f"Mail merge from that workbook. Save the letter as merge-{stem}.docx. Use the names on this page.",
+            f"Mail Merge a survey duty notice using only the six team member names from Excel. Save all six notices as merge-{stem}.docx.",
         ],
         "survey": booths,
         "viva": [],
