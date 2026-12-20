@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from .calculator import (
     OFFICIAL_LABELS,
@@ -16,7 +16,9 @@ from .calculator import (
     enrollment_window,
     format_minutes,
     planned_classroom_result,
-    EXCLUDED_TRAINING_DAYS,
+    batch_final_day,
+    closed_training_days,
+    planned_day_number,
     hours_decimal,
     now_iso,
     parse_clock,
@@ -234,6 +236,7 @@ def _planned_metrics(context: dict, candidate: dict, records: list[dict], report
         removal=removal,
         batch_end=_batch_end(context),
         target_percent=threshold,
+        batch_code=_batch_code(context),
     )
 
 
@@ -350,6 +353,27 @@ def _batch_end(context: dict) -> date | None:
     return parse_date((context.get("batch") or {}).get("expected_end_date"))
 
 
+def _batch_code(context: dict) -> str:
+    return str((context.get("batch") or {}).get("batch_code") or "").strip()
+
+
+def _matrix_days(context: dict, elapsed: list[date]) -> list[date]:
+    """Elapsed class days, plus this batch's remaining planned days through the final day."""
+    final = batch_final_day(_batch_code(context))
+    start = context.get("batch_start")
+    if final is None or start is None:
+        return elapsed
+    closed = closed_training_days(_batch_code(context))
+    planned = []
+    cursor = start
+    while cursor <= final:
+        if cursor.weekday() != 6 and cursor not in closed:
+            planned.append(cursor)
+        cursor += timedelta(days=1)
+    seen = set(elapsed)
+    return elapsed + [day for day in planned if day not in seen]
+
+
 def _total_days(context: dict) -> list[date]:
     """Every class day in the batch window.
 
@@ -362,15 +386,16 @@ def _total_days(context: dict) -> list[date]:
     end = _batch_end(context)
     today = context["today"]
     if start:
-        return total_training_days(start, today, end)
+        return total_training_days(start, today, end, _batch_code(context))
     days = set(_portal_days(context["dates"]))
     for record in context["records"]:
         parsed = parse_date(record.get("attendance_date"))
         if parsed:
             days.add(parsed)
+    closed = closed_training_days(_batch_code(context))
     kept = []
     for day in sorted(days):
-        if day > today or day.weekday() == 6 or day in EXCLUDED_TRAINING_DAYS:
+        if day > today or day.weekday() == 6 or day in closed:
             continue
         if end and day > end:
             continue
@@ -399,6 +424,7 @@ def candidate_stats(context: dict) -> list[dict]:
             enrollment=enrollment,
             removal=removal,
             batch_end=_batch_end(context),
+            batch_code=_batch_code(context),
         )
         planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), report_date)
         rows.append(
@@ -447,6 +473,7 @@ def dashboard(conn: sqlite3.Connection, selected: str | None = None) -> dict:
                 rules=context["rules"],
                 enrollment=enrollment,
                 removal=removal,
+                batch_code=_batch_code(context),
             )
             status = cell["status"]
             if status == "insufficient":
@@ -563,6 +590,7 @@ def _daily_series(context: dict, stats: list[dict], indexed: dict) -> list[dict]
                     enrollment=enrollment,
                     removal=removal,
                     batch_end=_batch_end(context),
+                    batch_code=_batch_code(context),
                 )
                 if not outcome["include"]:
                     continue
@@ -603,6 +631,7 @@ def _monthly_series(context: dict, indexed: dict) -> list[dict]:
                 enrollment=enrollment,
                 removal=removal,
                 batch_end=_batch_end(context),
+                batch_code=_batch_code(context),
             )
             if not outcome["include"]:
                 continue
@@ -642,6 +671,7 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
     by_date = {row["attendance_date"]: row for row in context["dates"]}
     # No synced attendance yet (or after a full wipe): do not invent Absent from the calendar.
     source_days = _total_days(context) if context["records"] or context["dates"] else []
+    source_days = _matrix_days(context, source_days)
     days = []
     for day in source_days:
         if start and day < start:
@@ -666,6 +696,7 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
                 rules=context["rules"],
                 enrollment=enrollment,
                 removal=removal,
+                batch_code=_batch_code(context),
             )
         summary = stats[candidate["id"]]
         matrix_rows.append(
@@ -695,6 +726,7 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
                 "date": day.isoformat(),
                 "label": day.strftime("%d %b"),
                 "weekday": day.strftime("%a"),
+                "day_number": planned_day_number(day, _batch_code(context)),
                 "sunday": day.weekday() == 6,
                 "detail_synced": bool(row.get("detail_synced")),
                 "present": row.get("present_count"),
@@ -728,6 +760,7 @@ def candidate_profile(conn: sqlite3.Connection, candidate_pk: int) -> dict | Non
             rules=context["rules"],
             enrollment=enrollment,
             removal=removal,
+            batch_code=_batch_code(context),
         )
         entry = {
             "date": day.isoformat(),
@@ -824,6 +857,7 @@ def attendance_cell(conn: sqlite3.Connection, candidate_pk: int, attendance_date
         rules=context["rules"],
         enrollment=enrollment,
         removal=removal,
+        batch_code=_batch_code(context),
     )
     batch_id = None
     code = (context.get("batch") or {}).get("batch_code")
@@ -1109,7 +1143,7 @@ def daily_export_rows(conn: sqlite3.Connection, attendance_date: str) -> list[di
     for candidate in context["candidates"]:
         enrollment, removal = enrollment_window(candidate, context["batch_start"])
         record = indexed.get((int(candidate["id"]), day))
-        cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal)
+        cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal, batch_code=_batch_code(context))
         summary = stats[candidate["id"]]
         planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), day)
         rows.append(_export_line(candidate, day, record, cell, summary, planned))
@@ -1131,7 +1165,7 @@ def monthly_export_rows(conn: sqlite3.Connection, month: str) -> list[dict]:
         for candidate in context["candidates"]:
             enrollment, removal = enrollment_window(candidate, context["batch_start"])
             record = indexed.get((int(candidate["id"]), day))
-            cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal)
+            cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal, batch_code=_batch_code(context))
             planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), day)
             rows.append(_export_line(candidate, day, record, cell, stats[candidate["id"]], planned))
     return rows
@@ -1174,7 +1208,7 @@ def candidate_export_sheets(conn: sqlite3.Connection) -> list[tuple[str, list[di
             if day is None:
                 continue
             record = indexed.get((int(candidate["id"]), day))
-            cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal)
+            cell = cell_status(day, record, today=context["today"], rules=context["rules"], enrollment=enrollment, removal=removal, batch_code=_batch_code(context))
             planned = _planned_metrics(context, candidate, grouped.get(int(candidate["id"]), []), day)
             detail.append(_export_line(candidate, day, record, cell, stat, planned))
     return [("Candidate Summary", summary), ("Daily Detail", detail)]

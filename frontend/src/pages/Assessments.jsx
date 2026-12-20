@@ -249,7 +249,7 @@ export default function Assessments() {
                 >
                   <FileText size={15} /> Question paper
                 </button>
-                {PRACTICAL_PAPERS.has(paper.slug) && (
+                {PRACTICAL_PAPERS.has(paper.slug) && paper.practical_ready && (
                   <a
                     href={apiUrl(`/api/assessments/practical/download?kind=practical-pdf-all&test=${paper.slug}`)}
                     target="_blank"

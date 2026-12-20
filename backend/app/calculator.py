@@ -422,9 +422,34 @@ def enrollment_window(
 
 
 EXCLUDED_TRAINING_DAYS = {date(2026, 10, 19)}
+# SMSE-DARSI BT26D023628 was closed on 20 Oct 2026. That day is left out like a Sunday.
+# 25 Dec 2026 is also closed. The final classroom day is Saturday 26 Dec, day 64.
+BATCH_CLOSED_DAYS = {
+    "BT26D023628": {date(2026, 10, 20), date(2026, 12, 25)},
+}
+BATCH_FINAL_DAY = {
+    "BT26D023628": date(2026, 12, 26),
+}
+# Day 1 of this 64-day plan is 10 Oct 2026, so 21 Dec is day 60 and 26 Dec is day 64.
+BATCH_PLAN_START = {
+    "BT26D023628": date(2026, 10, 10),
+}
 
 
-def total_training_days(start: Optional[date], today: date, end: Optional[date] = None) -> list[date]:
+def closed_training_days(batch_code: Optional[str] = None) -> set[date]:
+    days = set(EXCLUDED_TRAINING_DAYS)
+    code = (batch_code or "").strip()
+    if code:
+        days.update(BATCH_CLOSED_DAYS.get(code, ()))
+    return days
+
+
+def total_training_days(
+    start: Optional[date],
+    today: date,
+    end: Optional[date] = None,
+    batch_code: Optional[str] = None,
+) -> list[date]:
     """Working days from the batch start through today, or through the batch end when sooner.
 
     Sundays and configured non-working days are excluded. Future dates are excluded.
@@ -434,8 +459,31 @@ def total_training_days(start: Optional[date], today: date, end: Optional[date] 
     last = today if end is None or end > today else end
     if last < start:
         return []
+    closed = closed_training_days(batch_code)
     days = [start + timedelta(days=offset) for offset in range((last - start).days + 1)]
-    return [day for day in days if day.weekday() != 6 and day not in EXCLUDED_TRAINING_DAYS]
+    return [day for day in days if day.weekday() != 6 and day not in closed]
+
+
+def batch_final_day(batch_code: Optional[str] = None) -> Optional[date]:
+    return BATCH_FINAL_DAY.get((batch_code or "").strip())
+
+
+def planned_day_number(day: date, batch_code: Optional[str] = None) -> Optional[int]:
+    """Planned classroom day number for a batch that has a fixed final calendar."""
+    code = (batch_code or "").strip()
+    start = BATCH_PLAN_START.get(code)
+    final = BATCH_FINAL_DAY.get(code)
+    if start is None or final is None or day < start or day > final:
+        return None
+    if day.weekday() == 6 or day in closed_training_days(code):
+        return None
+    number = 0
+    cursor = start
+    while cursor <= day:
+        if cursor.weekday() != 6 and cursor not in closed_training_days(code):
+            number += 1
+        cursor += timedelta(days=1)
+    return number or None
 
 
 def calculate_attendance(full_days: float, half_days: float, total_working_days: float) -> float:
@@ -619,9 +667,10 @@ def _is_classroom_date(
     enrollment: Optional[date] = None,
     removal: Optional[date] = None,
     batch_end: Optional[date] = None,
+    batch_code: Optional[str] = None,
 ) -> bool:
     """Classroom dates follow the same calendar the attendance matrix already uses."""
-    if day.weekday() == 6 or day in EXCLUDED_TRAINING_DAYS:
+    if day.weekday() == 6 or day in closed_training_days(batch_code):
         return False
     if batch_end and day > batch_end:
         return False
@@ -639,6 +688,7 @@ def credited_classroom_days(
     enrollment: Optional[date] = None,
     removal: Optional[date] = None,
     batch_end: Optional[date] = None,
+    batch_code: Optional[str] = None,
 ) -> Decimal:
     """Classroom credit through the report date.
 
@@ -656,7 +706,13 @@ def credited_classroom_days(
         day = parse_date(record.get("attendance_date"))
         if day is None or day > report_date or is_ojt_attendance(record):
             continue
-        if not _is_classroom_date(day, enrollment=enrollment, removal=removal, batch_end=batch_end):
+        if not _is_classroom_date(
+            day,
+            enrollment=enrollment,
+            removal=removal,
+            batch_end=batch_end,
+            batch_code=batch_code,
+        ):
             continue
         key = (_record_candidate_key(record), day)
         if key in chosen:
@@ -690,6 +746,7 @@ def planned_classroom_result(
     removal: Optional[date] = None,
     batch_end: Optional[date] = None,
     target_percent: float = 75,
+    batch_code: Optional[str] = None,
 ) -> dict:
     """Planned Classroom Attendance % for one candidate.
 
@@ -716,6 +773,7 @@ def planned_classroom_result(
         enrollment=enrollment,
         removal=removal,
         batch_end=batch_end,
+        batch_code=batch_code,
     )
     percent = (credited / Decimal(int(planned_days))) * Decimal(100)
     percent = percent.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -797,6 +855,7 @@ def summarize_candidate(
     enrollment: Optional[date],
     removal: Optional[date],
     batch_end: Optional[date] = None,
+    batch_code: Optional[str] = None,
 ) -> AttendanceTotals:
     """One attendance percentage for every screen.
 
@@ -817,6 +876,7 @@ def summarize_candidate(
             enrollment=enrollment,
             removal=removal,
             batch_end=batch_end,
+            batch_code=batch_code,
         )
         if not outcome["include"]:
             if outcome["status"] == "incomplete":
@@ -872,6 +932,7 @@ def _calendar_block(
     enrollment: Optional[date],
     removal: Optional[date],
     batch_end: Optional[date],
+    batch_code: Optional[str] = None,
 ) -> Optional[str]:
     if day > today:
         return "future"
@@ -879,7 +940,7 @@ def _calendar_block(
         return "not_eligible"
     if day.weekday() == 6:
         return "sunday"
-    if day in EXCLUDED_TRAINING_DAYS:
+    if day in closed_training_days(batch_code):
         return "not_eligible"
     del enrollment
     if removal and day > removal:
@@ -1000,8 +1061,16 @@ def score_working_day(
     enrollment: Optional[date],
     removal: Optional[date],
     batch_end: Optional[date] = None,
+    batch_code: Optional[str] = None,
 ) -> dict:
-    blocked = _calendar_block(day, today=today, enrollment=enrollment, removal=removal, batch_end=batch_end)
+    blocked = _calendar_block(
+        day,
+        today=today,
+        enrollment=enrollment,
+        removal=removal,
+        batch_end=batch_end,
+        batch_code=batch_code,
+    )
     if blocked:
         return {"include": False, "status": blocked, "credit": 0.0}
     if enrollment and day < enrollment:
@@ -1057,6 +1126,7 @@ def cell_status(
     enrollment: Optional[date],
     removal: Optional[date],
     batch_end: Optional[date] = None,
+    batch_code: Optional[str] = None,
 ) -> dict:
     outcome = score_working_day(
         day,
@@ -1065,6 +1135,7 @@ def cell_status(
         enrollment=enrollment,
         removal=removal,
         batch_end=batch_end,
+        batch_code=batch_code,
     )
     status = outcome["status"]
     eligible = outcome["include"]

@@ -235,7 +235,12 @@ def _it_index(person: dict) -> int:
     """Stable, distinct figures for each supported batch and candidate serial."""
     batches = ("BT26D023667", "BT26D023863", "BT26D023628", "BT26D024419",
                "BT26D023707", "BT26D023737", "BT26D024402", "BT26D024414", "BT26D024431")
-    return batches.index(person["batch"]) * 40 + person["serial"] - 1
+    batch = person["batch"]
+    if batch in batches:
+        slot = batches.index(batch)
+    else:
+        slot = len(batches) + (sum(ord(character) for character in batch) % 40)
+    return slot * 40 + person["serial"] - 1
 
 
 # Figures from the centre Excel workbooks. Each candidate gets a different set.
@@ -2136,8 +2141,15 @@ def _draw_page(canvas, doc, title: str, total: int) -> None:
     from reportlab.pdfbase.ttfonts import TTFont
 
     if "Arial-Bold" not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont("Arial", "/System/Library/Fonts/Supplemental/Arial.ttf"))
-        pdfmetrics.registerFont(TTFont("Arial-Bold", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"))
+        from pathlib import Path
+
+        regular = Path("/System/Library/Fonts/Supplemental/Arial.ttf")
+        bold = Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf")
+        if not regular.is_file() or not bold.is_file():
+            regular = Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf")
+            bold = Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
+        pdfmetrics.registerFont(TTFont("Arial", str(regular)))
+        pdfmetrics.registerFont(TTFont("Arial-Bold", str(bold)))
     canvas.saveState()
     width, height = A4
     inset = 7 * mm

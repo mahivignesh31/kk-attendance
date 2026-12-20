@@ -31,7 +31,7 @@ export default function Matrix() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Candidate attendance matrix</h1>
-          <p className="mt-1 text-sm text-slate-500">{data.candidate_count} candidates · {data.dates.length} portal dates. Click a cell for the check-in record.</p>
+          <p className="mt-1 text-sm text-slate-500">{data.candidate_count} candidates · {data.dates.length} classroom days{data.dates.some((column) => column.day_number === 64) ? ", through day 64" : ""}. Click a cell for the check-in record.</p>
         </div>
         <input className="rounded-xl border border-plum-100 bg-white px-3 py-2 text-sm" placeholder="Search name or id" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
@@ -70,6 +70,7 @@ export default function Matrix() {
                 </th>
                 {data.dates.map((column) => (
                   <th key={column.date} className={`border-b border-plum-100 px-2 py-3 text-center font-medium ${column.sunday ? "text-slate-400" : ""}`}>
+                    {column.day_number ? <div className="text-[11px] font-semibold text-plum-800">{column.day_number}</div> : null}
                     <div>{column.label}</div>
                     <div className="text-[11px] font-normal text-slate-400">{column.weekday}</div>
                   </th>

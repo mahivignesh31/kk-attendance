@@ -937,6 +937,10 @@ async def create_batch(
         raise HTTPException(status_code=400, detail="The uploaded workbook is empty.")
     with transaction() as conn:
         current = get_json(conn, "batch") or DEFAULT_BATCH
+        current_row = conn.execute(
+            "SELECT centre_id, training_center, sanction_order, job_role FROM batches WHERE batch_code = ?",
+            ((current.get("batch_code") or "").strip(),),
+        ).fetchone()
     batch = {
         "state": current.get("state") or DEFAULT_BATCH["state"],
         "pia": current.get("pia") or DEFAULT_BATCH["pia"],
@@ -946,6 +950,11 @@ async def create_batch(
         "batch_start_date": batch_start_date.strip(),
         "expected_end_date": "",
     }
+    if current_row is not None:
+        batch["centre_id"] = current_row["centre_id"]
+        batch["training_center"] = current_row["training_center"] or batch["training_center"]
+        batch["sanction_order"] = current_row["sanction_order"] or batch["sanction_order"]
+        batch["job_role"] = current_row["job_role"]
     from .calculator import parse_date
 
     if not batch["batch_code"] or parse_date(batch["batch_start_date"]) is None:
@@ -1419,10 +1428,25 @@ def _paper_spec() -> dict | None:
     centre = ""
     if row is not None:
         centre = f"{row['centre_name'] or ''} {row['training_center'] or ''}".upper()
-    for spec in _CENTRE_PAPERS:
-        if code in spec["batches"] and spec["centre_mark"] in centre:
-            return spec
-    return None
+    known = any(code in spec["batches"] for spec in _CENTRE_PAPERS)
+    if known:
+        for spec in _CENTRE_PAPERS:
+            if code in spec["batches"] and spec["centre_mark"] in centre:
+                return spec
+        return None
+    # A new batch at these centres uses the same question papers.
+    if "SMSE" in centre and "GUNTUR" in centre:
+        return None
+    folder = ""
+    if "ONGOLE" in centre:
+        folder = "kk-ongole"
+    elif "DARSI" in centre:
+        folder = "smse-darsi"
+    elif "GUNTUR" in centre:
+        folder = "kk-guntur"
+    if not folder:
+        return None
+    return next(spec for spec in _CENTRE_PAPERS if spec["folder"] == folder)
 
 
 def _ongole_papers_allowed() -> dict:
@@ -1459,12 +1483,23 @@ def list_assessments():
     papers = []
     shown = spec.get("shown") or {"fortnightly-1", "fortnightly-2", "monthly-1", "monthly-2", "prefinal"}
     topics = spec.get("topics") or {}
+    with read_conn() as conn:
+        context = load_bootstrap(conn)
+    batch = ((context.get("batch") or {}).get("batch_code") or "").strip()
     for slug, title, topic, file_slug in _PAPER_LIST:
         if slug not in shown:
             continue
         topic = topics.get(slug, topic)
         filename = _paper_filename(spec, file_slug)
         key_name = _paper_filename(spec, file_slug, "key")
+        practical_ready = (
+            folder / "records" / "Practical_PDF" / slug / f"{batch}_All_candidates.pdf"
+        ).is_file() or (
+            spec["folder"] in {"kk-ongole", "smse-darsi", "kk-guntur"}
+            and bool(batch)
+            and int(context.get("candidate_count") or 0) > 0
+            and slug in {"monthly-1", "monthly-2", "monthly-3", "prefinal"}
+        )
         papers.append(
             {
                 "slug": slug,
@@ -1476,6 +1511,7 @@ def list_assessments():
                 "paper_url": f"/api/assessments/{slug}",
                 "key_url": f"/api/assessments/{slug}?kind=key",
                 "ready": (folder / filename).is_file() and (folder / key_name).is_file(),
+                "practical_ready": practical_ready,
             }
         )
     return {"papers": papers, "centre": spec["label"]}
@@ -1607,7 +1643,9 @@ def _batch_people(context: dict) -> tuple[str, list[dict]]:
     batch = (context.get("batch") or {}).get("batch_code") or ""
     module = _records_module()
     spec = _paper_spec()
-    if spec is None or batch not in spec["batches"]:
+    if spec is None:
+        return batch, []
+    if spec["folder"] not in {"kk-ongole", "smse-darsi", "kk-guntur"} and batch not in spec["batches"]:
         return batch, []
     rows = list(context["candidates"])
     rows.sort(key=lambda row: ((row.get("name") or "").casefold(), str(row.get("candidate_id") or "")))
@@ -1703,9 +1741,18 @@ def download_practical_record(kind: str, candidate_id: int = 0, test: str = ""):
                 context = load_bootstrap(conn)
             batch = (context.get("batch") or {}).get("batch_code") or ""
             spec = _paper_spec()
-            if spec is None or batch not in spec["batches"]:
+            if spec is None or (
+                spec["folder"] not in {"kk-ongole", "smse-darsi", "kk-guntur"} and batch not in spec["batches"]
+            ):
                 raise HTTPException(status_code=404, detail="Practical papers are prepared for this centre's broadband batches.")
             path = (folder / f"{batch}_All_candidates.pdf").resolve()
+            if spec["folder"] in {"kk-ongole", "smse-darsi", "kk-guntur"}:
+                from .named_practicals import ensure_practical_pdf
+
+                with read_conn() as conn:
+                    people_context = load_context(conn)
+                _batch, people = _batch_people(people_context)
+                path = ensure_practical_pdf(spec, batch, people, test).resolve()
         else:
             with read_conn() as conn:
                 context = load_context(conn)
@@ -1863,6 +1910,17 @@ def assessment_file(slug: str, kind: str = "paper"):
     root = _assessment_dir().resolve()
     if not str(path).startswith(str(root)) or not path.is_file():
         raise HTTPException(status_code=404, detail="That file is not on this computer yet.")
+    if kind == "paper" and spec["folder"] in {"kk-ongole", "smse-darsi", "kk-guntur"}:
+        from .named_papers import batch_paper_path, ensure_batch_paper
+
+        with read_conn() as conn:
+            context = load_bootstrap(conn)
+        batch = ((context.get("batch") or {}).get("batch_code") or "").strip()
+        if batch:
+            stamped = batch_paper_path(_assessment_dir(), batch, match[3])
+            path = ensure_batch_paper(path, stamped, batch).resolve()
+            if not str(path).startswith(str(root)) or not path.is_file():
+                raise HTTPException(status_code=404, detail="That file is not on this computer yet.")
     return FileResponse(
         path,
         media_type="application/pdf",

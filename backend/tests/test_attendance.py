@@ -266,6 +266,65 @@ def test_class_days_are_every_weekday_in_the_batch_window():
     assert date(2026, 2, 1) not in days
 
 
+def test_darsi_closed_day_is_left_out_like_sunday():
+    from app.calculator import score_working_day, total_training_days
+    from app.reporting import _total_days
+
+    closed = date(2026, 10, 20)
+    darsi = total_training_days(date(2026, 10, 12), date(2026, 10, 22), batch_code="BT26D023628")
+    other = total_training_days(date(2026, 10, 12), date(2026, 10, 22), batch_code="BT26D023667")
+    assert date(2026, 10, 19) not in darsi
+    assert closed not in darsi
+    assert closed in other
+    context = {
+        "batch_start": date(2026, 10, 12),
+        "today": date(2026, 10, 22),
+        "batch": {"batch_code": "BT26D023628", "expected_end_date": ""},
+        "dates": [{"attendance_date": "2026-10-17"}],
+        "records": [],
+    }
+    assert closed not in _total_days(context)
+    outcome = score_working_day(
+        closed,
+        None,
+        today=date(2026, 10, 22),
+        enrollment=date(2026, 10, 12),
+        removal=None,
+        batch_code="BT26D023628",
+    )
+    assert outcome["include"] is False
+    assert outcome["status"] == "not_eligible"
+
+
+def test_darsi_final_matrix_ends_on_day_64_saturday():
+    from app.calculator import planned_day_number
+    from app.reporting import _matrix_days
+
+    context = {
+        "batch_start": date(2026, 10, 12),
+        "today": date(2026, 12, 20),
+        "batch": {"batch_code": "BT26D023628", "expected_end_date": ""},
+        "dates": [{"attendance_date": "2026-12-19"}],
+        "records": [],
+    }
+    elapsed = [date(2026, 12, 19)]
+    days = _matrix_days(context, elapsed)
+    assert date(2026, 12, 25) not in days
+    assert days[-5:] == [
+        date(2026, 12, 21),
+        date(2026, 12, 22),
+        date(2026, 12, 23),
+        date(2026, 12, 24),
+        date(2026, 12, 26),
+    ]
+    assert planned_day_number(date(2026, 12, 21), "BT26D023628") == 60
+    assert planned_day_number(date(2026, 12, 22), "BT26D023628") == 61
+    assert planned_day_number(date(2026, 12, 23), "BT26D023628") == 62
+    assert planned_day_number(date(2026, 12, 24), "BT26D023628") == 63
+    assert planned_day_number(date(2026, 12, 26), "BT26D023628") == 64
+    assert planned_day_number(date(2026, 12, 25), "BT26D023628") is None
+
+
 def test_percentage_uses_every_day_through_today():
     friday = _friday()
     saturday = friday + timedelta(days=1)
