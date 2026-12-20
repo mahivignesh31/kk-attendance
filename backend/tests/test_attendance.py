@@ -1651,3 +1651,53 @@ def test_incremental_sync_rereads_a_date_whose_present_names_were_not_saved():
     absent_day = {**summary, "present": 0, "absent": 30}
     absent_saved = {**existing, "present_count": 0, "absent_count": 30}
     assert _should_process(absent_day, absent_saved, "incremental", None, None, stored_records=0) is False
+
+
+def test_turso_reconnects_after_the_remote_stream_expires(monkeypatch):
+    import sys
+    import types
+
+    from app import db
+
+    class Raw:
+        def __init__(self):
+            self.fail = False
+            self.closed = False
+
+        def execute(self, sql, params=()):
+            if self.fail:
+                raise ValueError('Hrana: `api error: `status=404 Not Found, body={"error":"stream not found: abc"}``')
+
+            class Cursor:
+                description = [("1",)]
+
+                def fetchone(self):
+                    return (1,)
+
+                def fetchall(self):
+                    return [(1,)]
+
+            return Cursor()
+
+        def close(self):
+            self.closed = True
+
+    created = []
+
+    def connect(**_kwargs):
+        raw = Raw()
+        created.append(raw)
+        return raw
+
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://example.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "token")
+    monkeypatch.setitem(sys.modules, "libsql", types.SimpleNamespace(connect=connect))
+    monkeypatch.setattr(db, "_remote_conn", None)
+
+    conn = db.connect()
+    created[0].fail = True
+    row = conn.execute("SELECT 1").fetchone()
+    assert row["1"] == 1
+    assert len(created) == 2
+    assert created[0].closed is True
+    db._remote_conn = None

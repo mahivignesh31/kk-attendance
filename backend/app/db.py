@@ -219,30 +219,43 @@ class _Cursor:
         return self._cursor.description
 
 
+def _stale_remote_error(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return "stream not found" in message or "stream expired" in message
+
+
 class _Connection:
     def __init__(self, conn, shared: bool = False):
         self._conn = conn
         self._shared = shared
 
-    def _run(self, method, *args):
+    def _run(self, method_name, *args):
         try:
-            return method(*args)
+            return getattr(self._conn, method_name)(*args)
         except Exception as exc:
+            if self._shared and _stale_remote_error(exc):
+                _drop_turso()
+                fresh = _shared_turso()
+                self._conn = fresh._conn
+                try:
+                    return getattr(self._conn, method_name)(*args)
+                except Exception as retry_exc:
+                    exc = retry_exc
             message = str(exc)
             if "constraint" in message.lower() or "UNIQUE" in message:
                 raise sqlite3.IntegrityError(message) from exc
             raise
 
     def execute(self, sql, params=()):
-        cursor = self._run(self._conn.execute, sql, tuple(params) if params is not None else ())
+        cursor = self._run("execute", sql, tuple(params) if params is not None else ())
         return _Cursor(cursor)
 
     def executemany(self, sql, params):
-        cursor = self._run(self._conn.executemany, sql, params)
+        cursor = self._run("executemany", sql, params)
         return _Cursor(cursor)
 
     def executescript(self, sql):
-        return self._run(self._conn.executescript, sql)
+        return self._run("executescript", sql)
 
     def commit(self):
         self._conn.commit()
@@ -264,23 +277,47 @@ _remote_conn = None
 
 
 def _shared_turso():
-    global _remote_conn
     with _remote_lock:
         return _open_turso()
 
 
+def _drop_turso():
+    global _remote_conn
+    with _remote_lock:
+        conn = _remote_conn
+        _remote_conn = None
+        if conn is None:
+            return
+        try:
+            conn._conn.close()
+        except Exception:
+            pass
+
+
 def _open_turso():
     global _remote_conn
-    if _remote_conn is None:
-        import libsql
+    if _remote_conn is not None:
+        try:
+            _remote_conn._conn.execute("SELECT 1")
+            return _remote_conn
+        except Exception as exc:
+            if not _stale_remote_error(exc):
+                raise
+            stale = _remote_conn
+            _remote_conn = None
+            try:
+                stale._conn.close()
+            except Exception:
+                pass
+    import libsql
 
-        raw = libsql.connect(
-            database=os.environ["TURSO_DATABASE_URL"],
-            auth_token=os.environ["TURSO_AUTH_TOKEN"],
-        )
-        conn = _Connection(raw, shared=True)
-        conn.execute("PRAGMA foreign_keys = ON")
-        _remote_conn = conn
+    raw = libsql.connect(
+        database=os.environ["TURSO_DATABASE_URL"],
+        auth_token=os.environ["TURSO_AUTH_TOKEN"],
+    )
+    conn = _Connection(raw, shared=True)
+    conn.execute("PRAGMA foreign_keys = ON")
+    _remote_conn = conn
     return _remote_conn
 
 

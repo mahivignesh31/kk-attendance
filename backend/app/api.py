@@ -88,6 +88,10 @@ def _xlsx(buffer, filename: str) -> StreamingResponse:
 
 @router.get("/health")
 def health():
+    from .db import read_conn
+
+    with read_conn() as conn:
+        conn.execute("SELECT 1").fetchone()
     return {
         "status": "ok",
         "portal": PORTAL_REPORT_URL,

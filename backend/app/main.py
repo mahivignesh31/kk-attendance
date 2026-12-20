@@ -49,6 +49,12 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="DDU-GKY Attendance Monitor", lifespan=lifespan)
 
 
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, exc: Exception):
+    logger.exception("Request failed: %s %s", request.method, request.url.path)
+    return JSONResponse({"detail": "The server could not finish that request. Try again."}, status_code=500)
+
+
 @app.middleware("http")
 async def require_admin(request: Request, call_next):
     path = request.url.path
