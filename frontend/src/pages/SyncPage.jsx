@@ -282,11 +282,11 @@ export default function SyncPage() {
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-slate-600">
           <li>Click Sync — Chrome opens automatically</li>
           <li>Sign into Kaushal in that Chrome window (sync continues by itself)</li>
-          <li>Sync reads DDUGKY → Candidate Attendance Report for the selected batch</li>
+          <li>Sync opens DDUGKY → Candidate Attendance Report and reads each member by Candidate ID</li>
           <li>When finished, click Publish all centres</li>
         </ol>
 
-        <p className="mt-4 text-sm text-slate-500">The report is State, PIA, Sanction Order, Training Center, and Batch. Sync reads that date table through today (IST). If the filters are not filled, choose the batch on that screen and click Submit.</p>
+        <p className="mt-4 text-sm text-slate-500">Stay on the page with Candidate ID or Attendance ID and Submit. Sync enters each member’s Candidate ID on that page and reads their punches through today (IST).</p>
         <div className="mt-3 flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input type="radio" checked={mode === "incremental"} onChange={() => setMode("incremental")} /> New dates only

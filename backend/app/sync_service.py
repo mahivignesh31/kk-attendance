@@ -369,19 +369,7 @@ class SyncManager:
             if not batches:
                 raise PortalError("No batches to sync for this training centre.")
 
-            first = batches[0]
-            open_batch = {
-                "state": first.get("state"),
-                "pia": first.get("pia"),
-                "sanction_order": first.get("sanction_order"),
-                "training_center": first.get("training_center"),
-                "batch_code": first.get("batch_code"),
-                "batch_start_date": first.get("batch_start_date"),
-                "expected_end_date": first.get("expected_end_date"),
-            }
-            warnings = self.portal.prepare_report(open_batch, sync_id)
-            for warning in warnings:
-                self.log(sync_id, warning)
+            self._open_candidate_details_page(sync_id)
 
             batch_failures = 0
             candidate_failures = 0
@@ -399,7 +387,7 @@ class SyncManager:
                 )
                 self.log(sync_id, f"Starting batch {code} ({batch_index}/{len(batches)})")
                 try:
-                    batch_saved, batch_processed, batch_discovered, cand_fail, day_fail = self._sync_one_batch(
+                    batch_saved, batch_processed, batch_discovered, cand_fail, day_fail = self._sync_one_batch_from_candidate_page(
                         sync_id=sync_id,
                         mode=mode,
                         date_from=date_from,
@@ -483,6 +471,182 @@ class SyncManager:
                 message=f"Sync failed: {message}",
                 records_saved=saved,
             )
+
+    def _open_candidate_details_page(self, sync_id: int) -> None:
+        """Open the Candidate ID / Attendance ID report the administrator selected."""
+        from .config import PORTAL_CANDIDATE_DETAILS_URL
+
+        self.portal.sync_id = sync_id
+        self.update(
+            sync_id,
+            status="running",
+            progress_step="loading_report",
+            message="Opening the Candidate ID attendance page",
+        )
+        if not self.portal.alive():
+            self.portal.open_browser()
+        try:
+            href = (self.portal.page.evaluate("() => location.href") or "").lower()
+        except Exception:
+            href = ""
+        if "candidate-attendance-details" not in href:
+            self.portal._goto(PORTAL_CANDIDATE_DETAILS_URL)
+            self.portal._wait_for_app()
+        if not self.portal._login_ready():
+            self.portal._wait_for_manual_login()
+        if not self.portal._candidate_id_form_visible():
+            self.portal._goto(PORTAL_CANDIDATE_DETAILS_URL)
+            self.portal._wait_for_app()
+        if not self.portal._on_candidate_details():
+            raise PortalError(
+                "Open Kaushal → Candidate Attendance Report (Candidate ID or Attendance ID), then run sync again."
+            )
+
+    def _sync_one_batch_from_candidate_page(
+        self,
+        *,
+        sync_id: int,
+        mode: str,
+        date_from: str | None,
+        date_to: str | None,
+        stored: dict,
+        rules_base: dict,
+        batch_label: str,
+    ) -> tuple[int, int, int, int, int]:
+        """Read this batch from the Candidate ID page, one member at a time."""
+        from collections import defaultdict
+
+        from .candidate_sync import filter_dates, reconcile_punch_date
+        from .matching import clean_id
+        from .portal_parse import punches_from_candidate_details
+
+        rules = dict(rules_base)
+        for key in ("training_start", "training_end", "lunch_start", "lunch_end"):
+            if stored.get(key):
+                rules[key] = stored[key]
+        code = stored.get("batch_code")
+        with transaction() as conn:
+            batch_id = int(stored["id"])
+            candidates = [
+                dict(row)
+                for row in conn.execute(
+                    """
+                    SELECT * FROM candidates
+                    WHERE batch_id = ? OR batch_registration_number = ?
+                    ORDER BY sr_no, id
+                    """,
+                    (batch_id, code),
+                )
+            ]
+            existing = {
+                row["attendance_date"]: dict(row)
+                for row in conn.execute("SELECT * FROM attendance_dates WHERE batch_id = ?", (batch_id,))
+            }
+        if not candidates:
+            raise PortalError(f"{batch_label}: import the master candidate workbook before syncing.")
+
+        total = len(candidates)
+        self.update(
+            sync_id,
+            status="running",
+            progress_step="extracting_records",
+            progress_current=0,
+            progress_total=total,
+            message=f"{batch_label} · reading {total} Candidate IDs",
+        )
+        punches_by_day: dict[str, list[dict]] = defaultdict(list)
+        readable: list[dict] = []
+        failed = 0
+        step = 8
+        for offset in range(0, total, step):
+            if self.cancel_event.is_set():
+                raise SyncCancelled("Sync cancelled by the administrator.")
+            group = candidates[offset : offset + step]
+            pairs = [
+                (clean_id(item.get("candidate_id")), clean_id(item.get("attendance_id")))
+                for item in group
+            ]
+            payloads = self.portal.fetch_candidate_attendance_details(pairs)
+            for candidate, payload in zip(group, payloads):
+                rows, problem = _detail_list(payload)
+                if problem:
+                    failed += 1
+                    self.log(sync_id, f"{batch_label} · {candidate.get('candidate_id')}: {problem}")
+                    continue
+                readable.append(candidate)
+                for punch in punches_from_candidate_details(rows):
+                    day = punch.get("attendance_date")
+                    if day:
+                        punches_by_day[day].append(punch)
+            done = min(offset + step, total)
+            self.update(
+                sync_id,
+                progress_current=done,
+                progress_total=total,
+                message=f"{batch_label} · Candidate IDs {done} of {total}",
+            )
+
+        selected = filter_dates(
+            list(punches_by_day),
+            mode=mode,
+            date_from=date_from,
+            date_to=date_to,
+            existing=existing,
+        )
+        saved = 0
+        processed = 0
+        failures = 0
+        date_total = len(selected)
+        self.update(
+            sync_id,
+            progress_step="processing_dates",
+            progress_current=0,
+            progress_total=date_total,
+            dates_discovered=len(punches_by_day),
+            message=f"{batch_label} · {date_total} dates from the Candidate ID page",
+        )
+        if date_total == 0:
+            self.log(sync_id, f"{batch_label}: no attendance dates needed saving.")
+            return saved, processed, len(punches_by_day), failed, failures
+
+        mark_synced = failed == 0
+        for index, day in enumerate(selected, start=1):
+            if self.cancel_event.is_set():
+                raise SyncCancelled("Sync cancelled by the administrator.")
+            self.update(
+                sync_id,
+                progress_step="processing_dates",
+                progress_current=index,
+                progress_total=date_total,
+                message=f"{batch_label} · saving {day} ({index} of {date_total})",
+            )
+            try:
+                summary, result = reconcile_punch_date(
+                    attendance_day=parse_date(day),
+                    day_punches=punches_by_day.get(day, []),
+                    candidates=readable,
+                    rules=rules,
+                )
+                with transaction() as conn:
+                    _upsert_summary(conn, batch_id, summary)
+                    written = _persist_date(
+                        conn,
+                        batch_id,
+                        summary,
+                        result,
+                        sync_id,
+                        replace=mode in {"full", "range"},
+                        mark_date_synced=mark_synced,
+                    )
+                saved += written
+                processed += 1
+            except SyncCancelled:
+                raise
+            except Exception as exc:
+                failures += 1
+                self.log(sync_id, f"{batch_label} · {day}: {exc}")
+                logger.exception("Date %s failed", day)
+        return saved, processed, len(punches_by_day), failed, failures
 
     def _sync_one_batch(
         self,
