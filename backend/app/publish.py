@@ -15,7 +15,7 @@ from .matching import clean_id
 
 logger = logging.getLogger("attendance.publish")
 
-DEFAULT_ONLINE_API = "https://kk-attendance-y80e.onrender.com"
+DEFAULT_ONLINE_API = "https://kk-attendance-production.up.railway.app"
 
 
 def online_api_url() -> str:
