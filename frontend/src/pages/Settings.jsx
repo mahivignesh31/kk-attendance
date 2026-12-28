@@ -47,14 +47,14 @@ export default function Settings() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Administrator controls</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Administrator controls</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-500">Ongole can hold as many batches as you create. Each batch is the master workbook for that batch. Candidates are matched by KP Id only, then by exact name. Attendance Id is not used.</p>
       </div>
       {message && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
       <form onSubmit={save} className="space-y-6">
-        <section className="rounded-2xl bg-white p-5 shadow-card">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
           <h2 className="font-semibold">Centre</h2>
           <p className="mt-1 text-sm text-slate-500">These belong to KKERS-Ongole. They stay the same for every batch. Change the batch from the list below, or from the Batch on screen menu at the top.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -64,7 +64,7 @@ export default function Settings() {
             <Field label="Training center" value={form.batch.training_center} onChange={(value) => update("batch", "training_center", value)} />
           </div>
         </section>
-        <section className="rounded-2xl bg-white p-5 shadow-card">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
           <h2 className="font-semibold">Attendance day status (SOP)</h2>
           <p className="mt-1 text-sm leading-6 text-slate-500">
             Classroom only (RF / OJT not counted). Schedule {form.rules.training_start}–{form.rules.training_end} ({form.rules.scheduled_hours} hrs). Lunch is not subtracted.
@@ -80,7 +80,7 @@ export default function Settings() {
           </div>
           <p className="mt-4 text-sm text-slate-600">Attendance uses the days this batch actually held class. Sundays are left out. A weekday with no class is not counted as absent.</p>
           <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.rules.count_time_outside_schedule} onChange={(event) => update("rules", "count_time_outside_schedule", event.target.checked)} /> Count time outside the scheduled 9:00–6:00 window</label>
-          <button className="mt-5 rounded-xl bg-plum-700 px-4 py-2 text-sm font-semibold text-white" type="submit">Save settings</button>
+          <button className="mt-5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white" type="submit">Save settings</button>
         </section>
       </form>
 
@@ -165,25 +165,25 @@ function BatchSection({ onMessage, onError }) {
   }
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-card">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
       <h2 className="font-semibold">Batches at KKERS-Ongole</h2>
       <p className="mt-1 text-sm text-slate-500">Choose which batch the dashboard, candidates, and sync should show. Upload another master workbook to add a batch.</p>
       <ul className="mt-4 space-y-2">
         {batches.map((batch) => (
-          <li key={batch.batch_code} className="rounded-xl bg-plum-50 px-3 py-2 text-sm">
+          <li key={batch.batch_code} className="rounded-xl bg-brand-50 px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>{batch.batch_code} · {batch.candidate_count} candidates{batch.batch_start_date ? ` · from ${batch.batch_start_date}` : ""}</span>
               <span className="flex flex-wrap gap-2">
-                <a className="rounded-lg border border-plum-100 bg-white px-3 py-1.5 font-semibold" href={apiUrl(`/api/export/planned-attendance?batch_code=${encodeURIComponent(batch.batch_code)}`)}>Download Excel</a>
+                <a className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold" href={apiUrl(`/api/export/planned-attendance?batch_code=${encodeURIComponent(batch.batch_code)}`)}>Download Excel</a>
                 {batch.batch_code === active ? (
-                  <span className="font-semibold text-plum-800">On screen</span>
+                  <span className="font-semibold text-brand-800">On screen</span>
                 ) : (
-                  <button type="button" className="rounded-lg bg-plum-700 px-3 py-1.5 font-semibold text-white" onClick={() => activate(batch.batch_code)}>Show this batch</button>
+                  <button type="button" className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white" onClick={() => activate(batch.batch_code)}>Show this batch</button>
                 )}
                 {pendingDelete === batch.batch_code ? (
                   <>
                     <button type="button" className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white" onClick={() => removeBatch(batch.batch_code)}>Delete {batch.batch_code}</button>
-                    <button type="button" className="rounded-lg border border-plum-100 bg-white px-3 py-1.5 font-semibold" onClick={() => setPendingDelete("")}>Cancel</button>
+                    <button type="button" className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold" onClick={() => setPendingDelete("")}>Cancel</button>
                   </>
                 ) : (
                   <button type="button" className="rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-red-800" onClick={() => setPendingDelete(batch.batch_code)}>Delete batch</button>
@@ -217,7 +217,7 @@ function Field({ label, value, onChange, type = "text" }) {
   return (
     <label className="text-sm text-slate-600">
       {label}
-      <input className="mt-1 w-full rounded-xl border border-plum-100 px-3 py-2 text-ink" type={type} step={type === "number" ? "0.5" : undefined} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
+      <input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-ink" type={type} step={type === "number" ? "0.5" : undefined} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }

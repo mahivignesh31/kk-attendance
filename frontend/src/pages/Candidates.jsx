@@ -47,11 +47,11 @@ export default function Candidates() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Candidates</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Candidates</h1>
           <p className="mt-1 text-sm text-slate-500">{rows.length} records from the master workbook.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input className="rounded-xl border border-plum-100 bg-white px-3 py-2 text-sm" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
           <button type="button" className="rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-800" onClick={() => setConfirming(true)}>Delete all candidates</button>
         </div>
       </div>
@@ -61,11 +61,11 @@ export default function Candidates() {
           <p className="text-sm text-slate-700">This removes every candidate in every batch, and their local attendance. The batches and the Kaushal portal stay.</p>
           <div className="mt-3 flex gap-2">
             <button type="button" className="rounded-xl bg-red-700 px-3 py-2 text-sm font-semibold text-white" onClick={deleteAll}>Delete all candidates</button>
-            <button type="button" className="rounded-xl border border-plum-100 px-3 py-2 text-sm" onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" className="rounded-xl border border-slate-200 px-3 py-2 text-sm" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
         </div>
       )}
-      <div className="overflow-auto rounded-2xl bg-white shadow-card">
+      <div className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-card">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-slate-500">
             <tr>
@@ -76,8 +76,8 @@ export default function Candidates() {
           </thead>
           <tbody>
             {visible.map((row) => (
-              <tr key={row.id} className="border-t border-plum-50">
-                <td className="px-4 py-3"><Link className="font-medium text-plum-800" to={`/candidates/${row.id}`}>{row.name}</Link></td>
+              <tr key={row.id} className="border-t border-slate-100">
+                <td className="px-4 py-3"><Link className="font-medium text-brand-800" to={`/candidates/${row.id}`}>{row.name}</Link></td>
                 <td className="px-4 py-3">{row.candidate_id}</td>
                 <td className="px-4 py-3">{row.candidate_status || "—"}</td>
                 <td className="px-4 py-3">{row.eligible_days}</td>

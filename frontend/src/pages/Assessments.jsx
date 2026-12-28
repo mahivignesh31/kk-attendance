@@ -214,7 +214,7 @@ export default function Assessments() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-semibold text-ink">Assessments</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Assessments</h1>
         <p className="mt-1 text-sm text-ink-soft">
           {centreLabel}. Read the questions and answers here, or open the printed sheet.
         </p>
@@ -223,19 +223,19 @@ export default function Assessments() {
       <div className="grid gap-3">
         {papers.map((paper) => (
           <article key={paper.slug} className="rounded-2xl border border-line bg-white p-4 shadow-card">
-            <div className="flex items-center justify-between gap-3 overflow-x-auto">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-2 font-semibold text-ink">
-                  <ClipboardList size={16} className="text-plum-700" />
+                  <ClipboardList size={16} className="text-brand-700" />
                   {paper.title}
                 </p>
                 <p className="mt-1 truncate text-sm text-ink-soft">{paper.topic}</p>
               </div>
-              <div className="flex shrink-0 flex-nowrap gap-2">
+              <div className="flex flex-wrap gap-2 lg:shrink-0 lg:flex-nowrap">
                 <button
                   type="button"
                   onClick={() => openReader(paper, true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-plum-700 px-3 py-2 text-sm font-semibold text-white hover:bg-plum-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                 >
                   <ClipboardList size={15} /> Questions and answers
                 </button>
@@ -297,7 +297,7 @@ export default function Assessments() {
           <div className="mt-4 space-y-6">
             {SECTIONS.filter(([id]) => (reader.row[id] || []).length).map(([id, label]) => (
               <div key={id}>
-                <h3 className="text-sm font-semibold text-plum-800">{label}</h3>
+                <h3 className="text-sm font-semibold text-brand-800">{label}</h3>
                 {PICTURE_SECTIONS.has(id) ? (
                   <PictureBoard
                     items={reader.row[id]}
@@ -316,7 +316,7 @@ export default function Assessments() {
                 ) : id === "it_true_false" ? (
                   <ol className="mt-3 space-y-2">
                     {reader.row[id].map((item, index) => (
-                      <li key={index} className="rounded-xl bg-plum-50 px-3 py-2 text-sm text-ink">
+                      <li key={index} className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-ink">
                         {index + 1}. {item.question}{" "}
                         {reader.showAnswers ? (
                           <span className="font-semibold text-emerald-800">{item.answer}</span>
@@ -329,7 +329,7 @@ export default function Assessments() {
                 ) : (
                 <ol className="mt-3 space-y-4">
                   {reader.row[id].map((item, index) => (
-                    <li key={`${id}-${index}`} className="rounded-xl bg-plum-50 px-3 py-3">
+                    <li key={`${id}-${index}`} className="rounded-xl bg-brand-50 px-3 py-3">
                       <p className="text-sm font-medium text-ink">
                         {index + 1}. {item.question}
                       </p>
@@ -417,7 +417,7 @@ export default function Assessments() {
             <p className="text-sm font-semibold text-ink">
               {view.title} · {view.kind === "key" ? "Answer key" : "Question paper"}
             </p>
-            <a href={fileUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-plum-700">
+            <a href={fileUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand-700">
               Open in a new tab
             </a>
           </div>

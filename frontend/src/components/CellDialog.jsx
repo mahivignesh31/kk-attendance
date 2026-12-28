@@ -55,9 +55,9 @@ export default function CellDialog({ candidatePk, date, onClose }) {
           {data.sessions?.length > 0 && (
             <div>
               <h3 className="mb-2 text-sm font-semibold">Sessions</h3>
-              <div className="overflow-hidden rounded-xl border border-plum-100">
+              <div className="overflow-hidden rounded-xl border border-slate-200">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-plum-50 text-slate-500">
+                  <thead className="bg-brand-50 text-slate-500">
                     <tr>
                       <th className="px-3 py-2 font-medium">In</th>
                       <th className="px-3 py-2 font-medium">Out</th>
@@ -66,7 +66,7 @@ export default function CellDialog({ candidatePk, date, onClose }) {
                   </thead>
                   <tbody>
                     {data.sessions.map((session) => (
-                      <tr key={session.id} className="border-t border-plum-50">
+                      <tr key={session.id} className="border-t border-slate-100">
                         <td className="px-3 py-2">{session.in_time || "—"}</td>
                         <td className="px-3 py-2">{session.out_time || "—"}</td>
                         <td className="px-3 py-2">{session.device_type || "—"}</td>
@@ -88,7 +88,7 @@ export default function CellDialog({ candidatePk, date, onClose }) {
 
 function Field({ label, value }) {
   return (
-    <div className="rounded-xl bg-plum-50 px-3 py-2">
+    <div className="rounded-xl bg-brand-50 px-3 py-2">
       <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
       <dd className="mt-1 font-medium text-ink">{value}</dd>
     </div>

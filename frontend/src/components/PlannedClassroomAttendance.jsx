@@ -31,13 +31,22 @@ export function PlannedFigure({ row }) {
   if (!row || row.planned_classroom_days == null) {
     return <span className="text-slate-600">Planned classroom days not set.</span>;
   }
+  const value = Math.max(0, Math.min(100, Number(row.planned_classroom_percent) || 0));
+  const target = Number(row.planned_threshold ?? 75);
+  const good = value >= target;
   return (
-    <span className="block leading-tight">
-      <span className="block text-lg font-extrabold text-ink">{roundedPercent(row.planned_classroom_percent)}</span>
-      <span className="mt-0.5 block text-base font-bold text-ink">
-        {dayCount(row.credited_classroom_days)}/{row.planned_classroom_days}
+    <span className="block min-w-[11rem] max-w-[14rem] leading-tight">
+      <span className="flex items-baseline gap-2">
+        <span className={`text-lg font-extrabold tabular-nums ${good ? "text-brand-700" : "text-ink"}`}>{roundedPercent(row.planned_classroom_percent)}</span>
+        <span className="text-sm font-bold tabular-nums text-ink">
+          {dayCount(row.credited_classroom_days)}/{row.planned_classroom_days}
+        </span>
       </span>
-      <span className="mt-0.5 block text-sm font-bold text-ink">{daysToThresholdLabel(row)}</span>
+      <span className="relative mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+        <span className={`absolute inset-y-0 left-0 rounded-full ${good ? "bg-brand-500" : "bg-amber-400"}`} style={{ width: `${value}%` }} />
+        <span className="absolute inset-y-0 w-0.5 bg-slate-400" style={{ left: `${target}%` }} />
+      </span>
+      <span className={`mt-1.5 block whitespace-normal text-xs font-semibold ${good ? "text-brand-700" : "text-amber-700"}`}>{daysToThresholdLabel(row)}</span>
     </span>
   );
 }
@@ -77,7 +86,7 @@ export function PlannedClassroomDaysField({ batchCode, value, onSaved }) {
       <label className="block text-sm text-slate-600">
         Planned Classroom Days
         <input
-          className="mt-1 w-full max-w-xs rounded-xl border border-plum-100 px-3 py-2 text-ink"
+          className="mt-1 w-full max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-ink shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           inputMode="numeric"
           value={draft}
           placeholder="Leave blank if unknown"
@@ -89,7 +98,7 @@ export function PlannedClassroomDaysField({ batchCode, value, onSaved }) {
       </p>
       <button
         type="button"
-        className="mt-2 rounded-lg bg-plum-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+        className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
         onClick={save}
         disabled={saving}
       >

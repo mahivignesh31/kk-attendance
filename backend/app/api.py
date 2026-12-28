@@ -1297,6 +1297,23 @@ def export_planned(batch_code: str):
     return _xlsx(workbook_response([("Planned Attendance", rows)]), f"planned-attendance-{safe}.xlsx")
 
 
+@router.get("/export/dashboard-attendance")
+def export_dashboard_attendance(report: str = "all", date: str | None = None):
+    from .attendance_exports import dashboard_report_sheets
+    from .calculator import parse_date
+
+    if date and parse_date(date) is None:
+        raise HTTPException(status_code=400, detail="Choose a valid report date.")
+    if report not in {"all", "portal", "planned", "projection"}:
+        raise HTTPException(status_code=400, detail="Choose portal, planned, projection, or all reports.")
+    with read_conn() as conn:
+        data = dashboard(conn, date)
+    sheets = dashboard_report_sheets(data, report)
+    code = data["batch"].get("batch_code") or "batch"
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in code)
+    return _xlsx(workbook_response(sheets), f"{report}-attendance-{safe}.xlsx")
+
+
 @router.get("/export/low-attendance")
 def export_low():
     with read_conn() as conn:

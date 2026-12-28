@@ -22,6 +22,7 @@ export default function SyncPage() {
   const [role, setRole] = useState(null);
   const [current, setCurrent] = useState(null);
   const [history, setHistory] = useState([]);
+  const [allHistory, setAllHistory] = useState(false);
   const [mode, setMode] = useState("incremental");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -123,7 +124,7 @@ export default function SyncPage() {
       : completed
         ? "bg-emerald-700"
         : running
-          ? "bg-plum-700"
+          ? "bg-brand-600"
           : "bg-slate-700";
 
   async function selectCentre(nextId) {
@@ -216,20 +217,20 @@ export default function SyncPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Sync attendance</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Sync attendance</h1>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
           Select a centre, sync from Kaushal in Chrome, then publish so every centre login can view reports online.
         </p>
       </div>
 
-      <section className="rounded-2xl bg-white p-5 shadow-card">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 className="font-semibold">Training centre</h2>
         <label className="mt-4 block text-sm text-slate-600">
           Centre
           <select
             name="kk-training-centre"
             autoComplete="off"
-            className="mt-1 w-full max-w-md rounded-xl border border-plum-100 px-3 py-2 text-ink"
+            className="mt-1 w-full max-w-md rounded-xl border border-slate-200 px-3 py-2 text-ink"
             value={centreId}
             onChange={(event) => selectCentre(event.target.value)}
             disabled={busy || running || centres.length === 0}
@@ -252,7 +253,7 @@ export default function SyncPage() {
             return (
               <div
                 key={code}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-plum-50 px-3 py-2 text-sm text-slate-700"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm text-slate-700"
               >
                 <div>
                   <span className="font-semibold">{item.training_center || selectedCentre?.name || "Training centre"}</span>
@@ -277,7 +278,7 @@ export default function SyncPage() {
         </section>
       )}
 
-      <section className="rounded-2xl bg-white p-5 shadow-card">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 className="font-semibold">Sync</h2>
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-slate-600">
           <li>Click Sync — Chrome opens automatically</li>
@@ -304,18 +305,18 @@ export default function SyncPage() {
         {mode === "date" && (
           <div className="mt-4">
             <label className="mb-1 block text-xs font-medium text-slate-500">Date</label>
-            <input type="date" className="rounded-xl border border-plum-100 px-3 py-2" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+            <input type="date" className="rounded-xl border border-slate-200 px-3 py-2" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
           </div>
         )}
         {mode === "range" && (
           <div className="mt-4 flex flex-wrap gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-500">From</label>
-              <input type="date" className="rounded-xl border border-plum-100 px-3 py-2" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+              <input type="date" className="rounded-xl border border-slate-200 px-3 py-2" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-500">To</label>
-              <input type="date" className="rounded-xl border border-plum-100 px-3 py-2" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
+              <input type="date" className="rounded-xl border border-slate-200 px-3 py-2" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
             </div>
           </div>
         )}
@@ -325,7 +326,7 @@ export default function SyncPage() {
             type="button"
             disabled={busy || running || cloudBlocked || !centreId}
             onClick={() => startLive({ allCentres: false })}
-            className="rounded-xl bg-plum-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
             SYNC THIS CENTRE
           </button>
@@ -333,7 +334,7 @@ export default function SyncPage() {
             type="button"
             disabled={busy || running || cloudBlocked}
             onClick={() => startLive({ allCentres: true })}
-            className="rounded-xl border border-plum-100 px-4 py-3 text-sm font-semibold disabled:opacity-50"
+            className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold disabled:opacity-50"
           >
             Sync every centre
           </button>
@@ -364,7 +365,7 @@ export default function SyncPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-card">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 className="font-semibold">Steps</h2>
         <ol className="mt-4 space-y-2">
           {STEPS.filter(([key]) => !["failed", "cancelled"].includes(key) || stepKey === key).map(([key, label], index) => {
@@ -373,7 +374,7 @@ export default function SyncPage() {
             return (
               <li
                 key={key}
-                className={`rounded-xl px-3 py-2 text-sm ${active ? "bg-plum-700 text-white" : done ? "bg-plum-50 text-plum-800" : "text-slate-400"}`}
+                className={`rounded-xl px-3 py-2 text-sm ${active ? "bg-brand-600 text-white" : done ? "bg-brand-50 text-brand-800" : "text-slate-400"}`}
               >
                 {label}
               </li>
@@ -381,12 +382,12 @@ export default function SyncPage() {
           })}
         </ol>
         {current?.error_log && (
-          <pre className="mt-4 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl bg-plum-50 p-3 text-xs text-slate-600">{current.error_log}</pre>
+          <pre className="mt-4 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl bg-brand-50 p-3 text-xs text-slate-600">{current.error_log}</pre>
         )}
       </section>
 
       {(completed || (current?.records_saved > 0 && (failed || cancelled))) && !cloudBlocked && (
-        <section className="rounded-2xl border-2 border-gold bg-white p-5 shadow-card">
+        <section className="rounded-2xl border-2 border-amber-300 bg-white p-5 shadow-card">
           <h2 className="font-semibold text-ink">Publish to centres</h2>
           <p className="mt-2 text-sm text-slate-600">
             Local sync has data. Publish so every centre login can see attendance online.
@@ -414,17 +415,25 @@ export default function SyncPage() {
       )}
 
       {!completed && !failed && !cancelled && !cloudBlocked && (
-        <section className="rounded-2xl bg-white p-5 shadow-card">
-          <button type="button" disabled={busy || running} onClick={publishOnline} className="rounded-xl border border-gold px-4 py-3 text-sm font-semibold text-gold disabled:opacity-50">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+          <button type="button" disabled={busy || running} onClick={publishOnline} className="rounded-xl border border-amber-300 px-4 py-3 text-sm font-semibold text-gold disabled:opacity-50">
             PUBLISH ALL CENTRES
           </button>
           <p className="mt-2 text-xs text-slate-500">Use after a successful sync so online centres see updates.</p>
         </section>
       )}
 
-      <section className="overflow-auto rounded-2xl bg-white shadow-card">
+      <section className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
+          <h2 className="font-semibold">Sync history</h2>
+          {history.length > 10 && (
+            <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-50" onClick={() => setAllHistory((value) => !value)}>
+              {allHistory ? "Show latest 10" : `Show all ${history.length}`}
+            </button>
+          )}
+        </div>
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
             <tr>
               {["Started", "Mode", "Status", "Dates", "Records", "Message"].map((heading) => (
                 <th key={heading} className="px-4 py-3 font-medium">
@@ -434,11 +443,11 @@ export default function SyncPage() {
             </tr>
           </thead>
           <tbody>
-            {history.map((row) => (
-              <tr key={row.id} className="border-t border-plum-50">
+            {(allHistory ? history : history.slice(0, 10)).map((row) => (
+              <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/60">
                 <td className="px-4 py-3">{stamp(row.started_at)}</td>
                 <td className="px-4 py-3">{row.mode}</td>
-                <td className="px-4 py-3 capitalize">{row.status}</td>
+                <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${row.status === "completed" ? "bg-emerald-50 text-emerald-700" : row.status === "failed" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"}`}>{row.status}</span></td>
                 <td className="px-4 py-3">
                   {row.dates_processed}/{row.dates_discovered}
                 </td>

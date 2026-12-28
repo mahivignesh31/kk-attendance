@@ -19,6 +19,7 @@ from .calculator import (
     batch_final_day,
     closed_training_days,
     planned_day_number,
+    planned_training_days,
     hours_decimal,
     now_iso,
     parse_clock,
@@ -359,6 +360,11 @@ def _batch_code(context: dict) -> str:
 
 def _matrix_days(context: dict, elapsed: list[date]) -> list[date]:
     """Elapsed class days, plus this batch's remaining planned days through the final day."""
+    plan = _matrix_plan(context)
+    if plan:
+        if not context["records"] and not context["dates"]:
+            return elapsed
+        return sorted(set(elapsed) | set(plan))
     final = batch_final_day(_batch_code(context))
     start = context.get("batch_start")
     if final is None or start is None:
@@ -372,6 +378,17 @@ def _matrix_days(context: dict, elapsed: list[date]) -> list[date]:
         cursor += timedelta(days=1)
     seen = set(elapsed)
     return elapsed + [day for day in planned if day not in seen]
+
+
+def _matrix_plan(context: dict) -> list[date]:
+    centre = str((context.get("batch") or {}).get("training_center") or "")
+    centre = "".join(char for char in centre.upper() if char.isalnum())
+    if (centre.startswith("KK") and "ONGOLE" in centre) or centre == "SMSEDARSI":
+        return planned_training_days(context.get("batch_start"), _batch_code(context))
+    planned = context.get("planned_classroom_days")
+    if centre in {"KKERDSGUNTUR", "SMSEGUNTUR"} and planned:
+        return planned_training_days(context.get("batch_start"), _batch_code(context), int(planned))
+    return []
 
 
 def _total_days(context: dict) -> list[date]:
@@ -401,6 +418,58 @@ def _total_days(context: dict) -> list[date]:
             continue
         kept.append(day)
     return kept
+
+
+def _attendance_projection(context: dict, stats: list[dict]) -> dict:
+    """Best possible planned attendance if every remaining class is attended."""
+    from decimal import Decimal, ROUND_CEILING
+
+    report_date = min(context.get("report_date") or context["today"], context["today"])
+    end = _batch_end(context) or batch_final_day(_batch_code(context))
+    plan = _matrix_plan(context)
+    if plan:
+        end = min(end, plan[-1]) if end else plan[-1]
+    threshold = context["rules"].get("low_attendance_threshold", 75)
+    result = {
+        "available": end is not None and context.get("planned_classroom_days") is not None,
+        "report_date": report_date.isoformat(),
+        "end_date": end.isoformat() if end else None,
+        "threshold": threshold,
+        "candidates": [],
+    }
+    if not result["available"]:
+        return result
+    remaining = total_training_days(
+        max(report_date + timedelta(days=1), context.get("batch_start") or report_date + timedelta(days=1)),
+        end, end, _batch_code(context),
+    )
+    if plan:
+        planned_dates = set(plan)
+        remaining = [day for day in remaining if day in planned_dates]
+    candidates = {int(candidate["id"]): candidate for candidate in context["candidates"]}
+    for row in stats:
+        planned = row.get("planned_classroom_days")
+        credited = row.get("credited_classroom_days")
+        if not planned or credited is None:
+            continue
+        enrollment, removal = enrollment_window(candidates[int(row["id"])], context.get("batch_start"))
+        days_left = sum(
+            1 for day in remaining if (not enrollment or day >= enrollment) and (not removal or day <= removal)
+        )
+        maximum = min(Decimal(str(credited)) + days_left, Decimal(planned))
+        target = Decimal(planned) * Decimal(str(threshold)) / 100
+        needed = max(Decimal(0), target - Decimal(str(credited)))
+        result["candidates"].append({
+            "id": row["id"], "name": row["name"], "candidate_id": row["candidate_id"],
+            "credited_days": credited, "planned_days": planned, "remaining_days": days_left,
+            "maximum_percent": float((maximum * 100 / Decimal(planned)).quantize(Decimal("0.01"))),
+            "days_needed": int(needed.to_integral_value(rounding=ROUND_CEILING)),
+            "can_reach": maximum >= target,
+            "target_reached": needed == 0,
+            "shortfall_days": float(max(Decimal(0), target - maximum)),
+        })
+    result["candidates"].sort(key=lambda row: (row["maximum_percent"], row["name"]))
+    return result
 
 
 def candidate_stats(context: dict) -> list[dict]:
@@ -448,6 +517,8 @@ def candidate_stats(context: dict) -> list[dict]:
 
 
 def dashboard(conn: sqlite3.Connection, selected: str | None = None) -> dict:
+    from .portal_attendance import assessment_attendance
+
     context = load_context(conn)
     days = _portal_days(context["dates"])
     date_rows = {row["attendance_date"]: row for row in context["dates"]}
@@ -536,6 +607,8 @@ def dashboard(conn: sqlite3.Connection, selected: str | None = None) -> dict:
         "monthly": _monthly_series(context, indexed),
         "distribution": _distribution(stats),
         "below_threshold": below,
+        "attendance_projection": _attendance_projection(context, stats),
+        "portal_attendance": assessment_attendance(conn, _batch_code(context), context["candidates"]),
         "planned_report_date": context["report_date"].isoformat(),
         "planned_attendance": [
             {
@@ -666,6 +739,7 @@ def _distribution(stats: list[dict]) -> list[dict]:
 
 def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str | None = None) -> dict:
     context = load_context(conn)
+    day_numbers = {day: number for number, day in enumerate(_matrix_plan(context), start=1)}
     start = parse_date(date_from)
     end = parse_date(date_to)
     by_date = {row["attendance_date"]: row for row in context["dates"]}
@@ -726,7 +800,7 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
                 "date": day.isoformat(),
                 "label": day.strftime("%d %b"),
                 "weekday": day.strftime("%a"),
-                "day_number": planned_day_number(day, _batch_code(context)),
+                "day_number": day_numbers.get(day) or planned_day_number(day, _batch_code(context)),
                 "sunday": day.weekday() == 6,
                 "detail_synced": bool(row.get("detail_synced")),
                 "present": row.get("present_count"),
@@ -737,6 +811,7 @@ def matrix(conn: sqlite3.Connection, date_from: str | None = None, date_to: str 
         ],
         "rows": matrix_rows,
         "candidate_count": len(matrix_rows),
+        "planned_classroom_days": context.get("planned_classroom_days"),
         "low_attendance_threshold": context["rules"].get("low_attendance_threshold", 75),
     }
 

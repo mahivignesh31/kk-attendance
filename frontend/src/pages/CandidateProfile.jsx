@@ -22,16 +22,16 @@ export default function CandidateProfile() {
 
   return (
     <div className="space-y-6">
-      <Link to="/candidates" className="text-sm font-medium text-plum-700">All candidates</Link>
-      <div className="rounded-2xl bg-white p-5 shadow-card">
+      <Link to="/candidates" className="text-sm font-medium text-brand-700">All candidates</Link>
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">{person.name}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">{person.name}</h1>
             <p className="mt-1 text-sm text-slate-500">{person.candidate_status || "Status unknown"} · Batch {person.batch_registration_number || "—"}</p>
           </div>
           <div className="flex flex-wrap justify-end gap-6 text-right">
             <div>
-              <div className="text-3xl font-semibold text-plum-800">{percent(person.verified_percent)}</div>
+              <div className="text-3xl font-semibold text-brand-800">{percent(person.verified_percent)}</div>
               <div className="text-xs text-slate-500">Classroom attendance %</div>
               {person.days_to_threshold != null && (
                 <div className="mt-1 max-w-xs text-sm font-medium text-amber-800">
@@ -64,12 +64,12 @@ export default function CandidateProfile() {
         </p>
       </div>
 
-      <section className="rounded-2xl bg-white p-5 shadow-card">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 className="font-semibold">Monthly summary</h2>
         {data.monthly.length === 0 ? <p className="mt-3 text-sm text-slate-500">No verified month yet.</p> : (
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {data.monthly.map((month) => (
-              <article key={month.month} className="rounded-xl bg-plum-50 p-3">
+              <article key={month.month} className="rounded-xl bg-brand-50 p-3">
                 <div className="text-sm text-slate-500">{month.label}</div>
                 <div className="mt-1 text-xl font-semibold">{percent(month.verified_percent)}</div>
                 <div className="text-xs text-slate-500">{month.verified_days} verified days · {month.qualifying_hours || 0} hours</div>
@@ -79,7 +79,7 @@ export default function CandidateProfile() {
         )}
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-card">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 className="mb-3 font-semibold">Date-wise timeline</h2>
         {data.timeline.length === 0 ? <p className="text-sm text-slate-500">The portal date list is empty.</p> : (
           <div className="overflow-auto">
@@ -91,7 +91,7 @@ export default function CandidateProfile() {
               </thead>
               <tbody>
                 {data.timeline.map((row) => (
-                  <tr key={row.date} className="border-t border-plum-50">
+                  <tr key={row.date} className="border-t border-slate-100">
                     <td className="py-2">{longDate(row.date)}</td>
                     <td className="py-2"><StatusMark status={row.status} warning={row.warning} grace={row.grace} onClick={() => setCell(row.date)} /></td>
                     <td className="py-2">{row.in_time || "—"}</td>
@@ -112,7 +112,7 @@ export default function CandidateProfile() {
 
 function Info({ label, value }) {
   return (
-    <div className="rounded-xl bg-plum-50 px-3 py-2">
+    <div className="rounded-xl bg-brand-50 px-3 py-2">
       <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
       <div className="mt-1 font-medium">{value}</div>
     </div>

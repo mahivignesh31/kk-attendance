@@ -351,6 +351,128 @@ def test_percentage_uses_every_day_through_today():
     assert totals.verified_percent == 25.0
 
 
+@pytest.mark.parametrize("centre", ["KKERDS-ONGOLE", "KKERS-ONGOLE", "K.K.E.R.D.S Ongole", "SMSE-DARSI"])
+@pytest.mark.parametrize("code", ["BT26D099001", "BT26D099002"])
+def test_all_ongole_and_darsi_batches_number_64_matrix_days(centre, code, monkeypatch):
+    from app.reporting import matrix
+
+    context = {
+        "batch": {"batch_code": code, "training_center": centre},
+        "batch_start": date(2026, 10, 17),
+        "today": date(2026, 10, 21),
+        "dates": [{"attendance_date": "2026-10-17"}],
+        "records": [],
+        "candidates": [],
+        "rules": RULES,
+    }
+    monkeypatch.setattr("app.reporting.load_context", lambda conn: context)
+    result = matrix(None)
+    assert [column["day_number"] for column in result["dates"]] == list(range(1, 65))
+    assert result["dates"][0]["date"] == "2026-10-17"
+    assert result["dates"][1]["date"] == "2026-10-20"
+    assert all(column["weekday"] != "Sun" for column in result["dates"])
+    filtered = matrix(None, date_from="2026-10-20", date_to="2026-10-21")
+    assert [column["day_number"] for column in filtered["dates"]] == [2, 3]
+
+
+def test_matrix_plan_retains_darsi_calendar_and_scopes_centres():
+    from app.reporting import _matrix_days, _matrix_plan
+
+    context = {
+        "batch": {"batch_code": "BT26D023628", "training_center": "SMSE-DARSI"},
+        "batch_start": date(2026, 10, 12),
+        "dates": [],
+        "records": [],
+    }
+    plan = _matrix_plan(context)
+    assert len(plan) == 64
+    assert plan[0] == date(2026, 10, 10)
+    assert plan[-1] == date(2026, 12, 26)
+    assert date(2026, 12, 25) not in plan
+    assert _matrix_days(context, []) == []
+    context["batch"]["training_center"] = "SMSE GUNTUR"
+    assert _matrix_plan(context) == []
+
+
+def test_ongole_023863_christmas_holidays_are_excluded(monkeypatch):
+    from app.calculator import planned_classroom_result
+    from app.reporting import matrix
+
+    context = {
+        "batch": {"batch_code": "BT26D023863", "training_center": "KKERDS-ONGOLE"},
+        "batch_start": date(2026, 10, 31),
+        "today": date(2026, 12, 28),
+        "dates": [{"attendance_date": "2026-12-25"}, {"attendance_date": "2026-12-26"}],
+        "records": [],
+        "candidates": [],
+        "rules": RULES,
+    }
+    monkeypatch.setattr("app.reporting.load_context", lambda conn: context)
+    columns = matrix(None)["dates"]
+    assert len(columns) == 64
+    assert [column["day_number"] for column in columns] == list(range(1, 65))
+    assert not {"2026-12-25", "2026-12-26"} & {column["date"] for column in columns}
+    assert not {"2027-01-13", "2027-01-14", "2027-01-15"} & {column["date"] for column in columns}
+    assert [(column["day_number"], column["date"]) for column in columns[-3:]] == [
+        (62, "2027-01-16"), (63, "2027-01-18"), (64, "2027-01-19"),
+    ]
+    assert next(column for column in columns if column["date"] == "2026-12-28")["day_number"] == 48
+    records = [
+        {"attendance_date": day, "calculated_status": "full_day"}
+        for day in ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-28"]
+    ]
+    result = planned_classroom_result(
+        records, report_date=context["today"], planned_days=64, batch_code="BT26D023863"
+    )
+    assert result["credited_classroom_days"] == 2
+    other = planned_classroom_result(
+        records, report_date=context["today"], planned_days=64, batch_code="BT26D023667"
+    )
+    assert other["credited_classroom_days"] == 4
+
+
+@pytest.mark.parametrize("end, credits, remaining", [
+    ("2027-01-12", 34, 13),
+    ("", 31, 16),
+    ("2026-12-28", 47, 0),
+])
+def test_dashboard_projects_days_needed_for_every_candidate(end, credits, remaining):
+    from app.reporting import _attendance_projection
+
+    context = {
+        "batch": {
+            "batch_code": "BT26D023863", "training_center": "KKERDS-ONGOLE",
+            "expected_end_date": end,
+        },
+        "batch_start": date(2026, 10, 31),
+        "today": date(2026, 12, 28),
+        "planned_classroom_days": 64,
+        "rules": RULES,
+        "candidates": [{"id": 1}, {"id": 2}, {"id": 3}],
+    }
+    stats = [
+        {"id": i, "name": name, "candidate_id": str(i), "planned_classroom_days": 64,
+         "credited_classroom_days": credit}
+        for i, name, credit in [(1, "Cannot reach", credits), (2, "Exactly 75%", credits + 1), (3, "Already qualified", 48)]
+    ]
+    result = _attendance_projection(context, stats)
+    assert result["available"] is True
+    assert {row["name"] for row in result["candidates"]} == {"Cannot reach", "Exactly 75%", "Already qualified"}
+    result["candidates"].sort(key=lambda row: row["id"])
+    assert result["candidates"][0]["can_reach"] is False
+    assert result["candidates"][0]["days_needed"] == remaining + 1
+    assert result["candidates"][1]["can_reach"] is True
+    assert result["candidates"][1]["days_needed"] == remaining
+    assert result["candidates"][1]["shortfall_days"] == 0
+    assert result["candidates"][2]["target_reached"] is True
+    assert result["candidates"][2]["days_needed"] == 0
+    assert result["candidates"][0]["remaining_days"] == remaining
+    assert result["candidates"][0]["maximum_percent"] == 73.44
+    assert result["candidates"][0]["shortfall_days"] == 1
+    context["planned_classroom_days"] = None
+    assert _attendance_projection(context, stats)["available"] is False
+
+
 def test_a_day_with_no_attendance_mark_is_absent():
     friday = date(2026, 11, 6)
     saturday = friday + timedelta(days=1)

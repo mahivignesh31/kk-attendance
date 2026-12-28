@@ -502,6 +502,20 @@ class SyncManager:
                 "Open Kaushal → Candidate Attendance Report (Candidate ID or Attendance ID), then run sync again."
             )
 
+    def _refresh_assessment_attendance(self, sync_id: int, batch: dict) -> None:
+        from .portal_attendance import save_assessment_attendance
+
+        try:
+            portal_id, rows = self.portal.read_assessment_attendance(batch)
+            with transaction() as conn:
+                count = save_assessment_attendance(conn, batch["batch_code"], portal_id, rows)
+            self.log(sync_id, f"{batch['batch_code']}: refreshed {count} server-calculated portal percentages.")
+        except SyncCancelled:
+            raise
+        except Exception:
+            self.log(sync_id, f"{batch['batch_code']}: portal percentages could not be refreshed; check their last refresh time.")
+            logger.warning("Assessment attendance refresh failed for %s", batch.get("batch_code"))
+
     def _sync_one_batch_from_candidate_page(
         self,
         *,
@@ -544,6 +558,8 @@ class SyncManager:
             }
         if not candidates:
             raise PortalError(f"{batch_label}: import the master candidate workbook before syncing.")
+
+        self._refresh_assessment_attendance(sync_id, stored)
 
         total = len(candidates)
         self.update(

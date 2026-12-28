@@ -717,6 +717,15 @@ class PortalClient:
             raise PortalError(f"Could not match sanction order '{batch.get('sanction_order')}'.")
         centers = self._report_get("getTrainingCenter", {"sanctionOrder": order.get("sanction_order_id")})
         center = pick_portal_row(centers, batch.get("training_center"), "trainingCenterName", "id")
+        # The same Ongole centre is labelled KKERS on Kaushal and KKERDS locally.
+        ongole_aliases = {"kkersongole", "kkerdsongole"}
+        compact_center = re.sub(r"[^a-z0-9]", "", str(batch.get("training_center") or "").casefold())
+        if center is None and compact_center in ongole_aliases:
+            aliases = [row for row in centers if re.sub(
+                r"[^a-z0-9]", "", str(row.get("trainingCenterName") or "").casefold()
+            ) in ongole_aliases]
+            if len(aliases) == 1:
+                center = aliases[0]
         if center is None:
             shown = _portal_labels(centers, "trainingCenterName")
             raise PortalError(f"Could not match training centre '{batch.get('training_center')}'. Portal listed: {shown}.")
@@ -745,6 +754,22 @@ class PortalClient:
         query = f"?{urlencode({key: value for key, value in (params or {}).items() if value not in (None, '')})}" if params else ""
         payload = self._report_get_many([f"{REPORT_API}{path}{query}"])[0]
         return self._unwrap_report(payload)
+
+    def read_assessment_attendance(self, batch: dict) -> tuple[str, list]:
+        """Read Kaushal's server-calculated percentages without submitting an assessment."""
+        from .portal_attendance import parse_assessment_attendance
+
+        portal_batch_id = self._resolve_portal_batch_id(batch)
+        url = f"https://kaushal.dord.gov.in/backendApi/rseti/getCandidateDetails/{portal_batch_id}"
+        payload = self._report_get_many([url])[0]
+        if not isinstance(payload, dict) or payload.get("status") != 200:
+            raise PortalError("Could not read Kaushal assessment attendance. Check the portal login.")
+        rows = payload.get("data")
+        try:
+            parse_assessment_attendance(rows, portal_batch_id)
+        except ValueError as exc:
+            raise PortalError(str(exc)) from exc
+        return portal_batch_id, rows
 
     def _report_get_many(self, urls: list[str]) -> list:
         if not self.alive():

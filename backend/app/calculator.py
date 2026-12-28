@@ -424,8 +424,22 @@ def enrollment_window(
 EXCLUDED_TRAINING_DAYS = {date(2026, 10, 19)}
 # SMSE-DARSI BT26D023628 was closed on 20 Oct 2026. That day is left out like a Sunday.
 # 25 Dec 2026 is also closed. The final classroom day is Saturday 26 Dec, day 64.
+_CHRISTMAS_SANKRANTI = {
+    date(2026, 12, 25), date(2026, 12, 26),
+    date(2027, 1, 13), date(2027, 1, 14), date(2027, 1, 15),
+}
 BATCH_CLOSED_DAYS = {
     "BT26D023628": {date(2026, 10, 20), date(2026, 12, 25)},
+    "BT26D023863": _CHRISTMAS_SANKRANTI,
+    # KKERDS-GUNTUR batches.
+    "BT26D023707": _CHRISTMAS_SANKRANTI,
+    "BT26D023737": _CHRISTMAS_SANKRANTI,
+    "BT26D024402": _CHRISTMAS_SANKRANTI,
+    # SMSE GUNTUR batches.
+    "BT26D024414": _CHRISTMAS_SANKRANTI,
+    "BT26D024431": _CHRISTMAS_SANKRANTI,
+    # SMSE-DARSI second batch.
+    "BT26D024419": _CHRISTMAS_SANKRANTI,
 }
 BATCH_FINAL_DAY = {
     "BT26D023628": date(2026, 12, 26),
@@ -484,6 +498,23 @@ def planned_day_number(day: date, batch_code: Optional[str] = None) -> Optional[
             number += 1
         cursor += timedelta(days=1)
     return number or None
+
+
+def planned_training_days(
+    start: Optional[date], batch_code: Optional[str] = None, count: int = 64
+) -> list[date]:
+    """The planned classroom dates (64 by default), retaining any configured batch calendar start."""
+    code = (batch_code or "").strip()
+    cursor = BATCH_PLAN_START.get(code, start)
+    if cursor is None:
+        return []
+    closed = closed_training_days(code)
+    days = []
+    while len(days) < count:
+        if cursor.weekday() != 6 and cursor not in closed:
+            days.append(cursor)
+        cursor += timedelta(days=1)
+    return days
 
 
 def calculate_attendance(full_days: float, half_days: float, total_working_days: float) -> float:

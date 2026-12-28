@@ -77,7 +77,7 @@ def style_worksheet(worksheet: Worksheet, color_status: bool = False) -> None:
                 cell.number_format = "HH:MM:SS"
             if header == "Percentage" and isinstance(cell.value, (int, float)):
                 cell.number_format = "0"
-            elif header == "Planned Classroom Attendance %" and isinstance(cell.value, (int, float)):
+            elif header in {"Planned Classroom Attendance %", "Portal Attendance %", "Maximum Attendance %"} and isinstance(cell.value, (int, float)):
                 cell.number_format = "0.00"
             elif header in {"Attendance %", "Verified Attendance %", "Coverage %", "Qualifying Hours"} and isinstance(cell.value, (int, float)):
                 cell.number_format = "0.0"
