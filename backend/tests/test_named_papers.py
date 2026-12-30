@@ -81,7 +81,7 @@ def test_new_batch_gets_named_practical_paper(tmp_path, monkeypatch, code, centr
         assert code in practical_text
         assert "Test Date: ____________________" in practical_text
         if centre == "KKERDS-GUNTUR":
-            assert "refrigerator" in practical_text.lower()
+            assert "washing machine" in practical_text.lower()
         else:
             assert "CAT6" in practical_text
     for folder in ("kk-ongole", "smse-darsi", "kk-guntur"):

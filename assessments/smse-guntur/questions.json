@@ -5234,18 +5234,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Inspect one refrigerator before the customer uses it.",
+        "question": "Install a washing machine on the training setup and run a short rinse cycle.",
         "steps": [
-          "Ask the complaint, the model and where it will stand.",
-          "Check the socket, the voltage and the earth.",
-          "Check the door gasket and that the cabinet is level.",
-          "Write the result and one sentence you would say to the customer."
+          "Remove the transit bolts and keep them for the customer.",
+          "Level the machine with a spirit level and lock the feet.",
+          "Connect the inlet hose and route the drain hose at the correct height.",
+          "Check the earth and socket, run a rinse cycle, and look for leaks."
+        ],
+        "observations": [
+          "Transit bolts removed",
+          "Level checked with a spirit level",
+          "Inlet hose tight with no leak",
+          "Drain hose height and route",
+          "Rinse cycle run and customer shown"
         ],
         "points": [
-          "Complaint and model noted",
-          "Voltage and earth checked",
-          "Gasket and level checked",
-          "A clear sentence for the customer"
+          "Transit bolts removed (5 marks)",
+          "Level checked with a spirit level (5 marks)",
+          "Inlet hose tight with no leak (5 marks)",
+          "Drain hose height and route (5 marks)",
+          "Rinse cycle run and customer shown (5 marks)"
         ]
       }
     ],
@@ -7048,18 +7056,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Attend a washing machine that is not draining.",
+        "question": "Service the training dishwasher and run a quick wash.",
         "steps": [
-          "Isolate the machine before you open a cover.",
-          "Check the drain hose and the filter.",
-          "Look for water on the floor before you restore power.",
-          "Write the fault and the handover line."
+          "Switch off and isolate the supply before you open the machine.",
+          "Remove, clean and refit the filter.",
+          "Check that both spray arms turn freely and their holes are clear.",
+          "Check the inlet and drain hoses, then run a quick wash and look for leaks."
+        ],
+        "observations": [
+          "Supply isolated before work",
+          "Filter removed and cleaned",
+          "Spray arms free to turn",
+          "Inlet and drain hoses checked",
+          "Quick wash run with no leak"
         ],
         "points": [
-          "Isolated before opening",
-          "Drain path checked",
-          "Floor checked",
-          "Fault and handover written"
+          "Supply isolated before work (5 marks)",
+          "Filter removed and cleaned (5 marks)",
+          "Spray arms free to turn (5 marks)",
+          "Inlet and drain hoses checked (5 marks)",
+          "Quick wash run with no leak (5 marks)"
         ]
       }
     ],
@@ -8599,25 +8615,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Demonstrate a split-AC pre-commissioning check on the trainer's isolated unit and record your observations.",
+        "question": "Service the indoor unit of the training split AC and record its readings with the trainer.",
         "steps": [
-          "Confirm isolation, inspect the supply label and earth connection, and record what you checked.",
-          "Inspect pipe joints and the drain route. Identify the refrigerant from the label; explain vacuuming and leak testing to the trainer.",
-          "Explain the remote controls and one maintenance instruction for the customer. Do not charge or release refrigerant for this task."
+          "Isolate the supply before you open the front panel.",
+          "Remove, wash, dry and refit the air filters.",
+          "Pour a little water in the drain tray and check that it flows out.",
+          "Restore the supply and, with the trainer, record the supply voltage and the running current. Do not release refrigerant."
         ],
         "observations": [
-          "Isolation and supply label",
-          "Earth connection",
-          "Pipe joints and drain route",
-          "Refrigerant on the label",
-          "Remote and maintenance instruction"
+          "Isolated before opening",
+          "Filters cleaned and refitted",
+          "Drain flow tested with water",
+          "Supply voltage (V)",
+          "Running current (A) and result"
         ],
         "points": [
-          "Isolation and supply label correctly checked (5 marks)",
-          "Earth connection correctly identified (5 marks)",
-          "Pipe joints and drain route inspected (5 marks)",
-          "Correct refrigerant identified; vacuuming and leak-test purpose explained (5 marks)",
-          "Remote controls and one maintenance instruction explained clearly (5 marks)"
+          "Isolated before opening (5 marks)",
+          "Filters cleaned and refitted (5 marks)",
+          "Drain flow tested with water (5 marks)",
+          "Supply voltage (V) (5 marks)",
+          "Running current (A) and result (5 marks)"
         ]
       }
     ]
@@ -9760,18 +9777,26 @@
     ],
     "domain_practical": [
       {
-        "question": "A customer says the appliance is not cooling. Close the visit.",
+        "question": "A refrigerator door does not seal and frost is building up. Find the cause, fix it, and close the visit.",
         "steps": [
-          "Identify whether it is a refrigerator or a split air conditioner.",
-          "Check power, earth and the obvious seal or filter before you talk about gas.",
-          "If gas work is needed, name the refrigerant on the label. Do not vent it.",
-          "Write the fault and one sentence for the customer."
+          "Test the door gasket with a paper strip at several points.",
+          "Check the door alignment and the hinges.",
+          "Check that the cabinet is level, tilting slightly back.",
+          "Check the thermostat setting, write the job card, and tell the customer one care tip."
+        ],
+        "observations": [
+          "Gasket paper test",
+          "Door alignment and hinges",
+          "Cabinet level",
+          "Thermostat setting and frost",
+          "Job card and customer sentence"
         ],
         "points": [
-          "Appliance identified",
-          "Power and the simple checks first",
-          "Refrigerant not vented",
-          "Customer sentence written"
+          "Gasket paper test (5 marks)",
+          "Door alignment and hinges (5 marks)",
+          "Cabinet level (5 marks)",
+          "Thermostat setting and frost (5 marks)",
+          "Job card and customer sentence (5 marks)"
         ]
       }
     ],

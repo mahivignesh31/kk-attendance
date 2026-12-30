@@ -624,7 +624,6 @@ def practical_story(person: dict, test: str):
     from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
 
     style = rec._sheet_styles()
-    customer, complaint, model, volts = _visit(person, test)
     left = [
         Paragraph(f"Trade: <b>{rec._pdf_esc(TRADE)}</b>", style["meta"]),
         Paragraph(f"Sanction Order: <b>{SANCTION}</b>", style["meta"]),
@@ -644,52 +643,20 @@ def practical_story(person: dict, test: str):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
     story = [info, Spacer(1, 2 * mm)]
-    if test == "monthly-1":
+    practical = DOMAIN_PRACTICALS.get(test)
+    if practical:
         story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-        story.append(Paragraph("Inspect this refrigerator before the customer uses it. Write what you found. This task is the same for every candidate.", style["q"]))
-        story.append(Paragraph(f"Customer {customer}. Model {model}. Complaint: {complaint}. Supply on the card: {volts}.", style["q"]))
+        story.append(Paragraph("The domain practical is the same task for every candidate. Write what you found in the table.", style["q"]))
+        story.append(Paragraph(f"<b>Q1.</b> {rec._pdf_esc(practical['question'])} (25 Marks)", style["q"]))
+        for number, step in enumerate(practical["steps"], 1):
+            story.append(Paragraph(f"{number}. {rec._pdf_esc(step)}", style["q"]))
         story.append(rec._blank_table(
             ["Check", "What you found"],
-            [["Socket and voltage", ""], ["Earth", ""], ["Door gasket", ""], ["Cabinet level", ""], ["Sentence for the customer", ""]],
+            [[label, ""] for label in practical["observations"]],
             style,
         ))
         story.append(rec._marks_box(25, style))
-        story.extend(rec.office_story(person, test, style))
-    elif test == "monthly-2":
-        story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-        story.append(Paragraph("This washing machine is not draining. Write what you found. This task is the same for every candidate.", style["q"]))
-        story.append(Paragraph(f"Customer {customer}. Model {model}. Complaint: {complaint}.", style["q"]))
-        story.append(rec._blank_table(
-            ["Check", "What you found"],
-            [["Isolated", ""], ["Drain hose", ""], ["Filter", ""], ["Water on the floor", ""], ["Handover line", ""]],
-            style,
-        ))
-        story.append(rec._marks_box(25, style))
-        story.extend(rec.office_story(person, test, style))
-    elif test == "monthly-3":
-        practical = DOMAIN_PRACTICALS.get(test)
-        if practical:
-            story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-            story.append(Paragraph(rec._pdf_esc(practical["question"]), style["q"]))
-            for number, step in enumerate(practical["steps"], 1):
-                story.append(Paragraph(f"{number}. {rec._pdf_esc(step)}", style["q"]))
-            story.append(rec._blank_table(
-                ["Check", "What you found"],
-                [[label, ""] for label in practical["observations"]],
-                style,
-            ))
-            story.append(rec._marks_box(25, style))
-        story.extend(rec.office_story(person, test, style))
-    else:
-        story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-        story.append(Paragraph(f"{customer} says the {model} refrigerator is not cooling. Close the visit. Do not vent refrigerant. This task is the same for every candidate.", style["q"]))
-        story.append(rec._blank_table(
-            ["Check", "What you found"],
-            [["Thermostat setting", ""], ["Power and earth", ""], ["Door seal and condenser coil", ""], ["Refrigerant on the label", ""], ["Sentence for the customer", ""]],
-            style,
-        ))
-        story.append(rec._marks_box(25, style))
-        story.extend(rec.office_story(person, test, style))
+    story.extend(rec.office_story(person, test, style))
     story.append(Spacer(1, 2 * mm))
     story.append(Paragraph(
         "Candidate signature: ____________________    Trainer signature: ____________________    Date: ____________________",

@@ -6410,25 +6410,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Adult BLS with an AED on a manikin. This is a supervised simulation on the trainer's training equipment.",
+        "question": "Take and record a full set of vital signs on a simulated patient.",
         "steps": [
-          "Check scene safety, wear PPE, check responsiveness and breathing, and call for help and an AED.",
-          "Give chest compressions at 100 to 120 a minute and 30:2 with breaths, using a barrier device.",
-          "Switch on the training AED, place the pads as shown, clear everyone and follow its prompts. Resume CPR when told."
+          "Introduce yourself, gain consent and clean your hands.",
+          "Count the pulse and the breathing rate for a full minute.",
+          "Measure blood pressure, SpO2 and temperature with the training equipment.",
+          "Record every reading with the time, and report anything abnormal to the trainer."
         ],
         "observations": [
-          "Scene safety and PPE",
-          "Responsiveness, breathing and calling for help",
-          "Compression rate, depth and recoil",
-          "AED pads placed and patient cleared",
-          "CPR resumed and events reported"
+          "Introduction, consent and hand hygiene",
+          "Pulse rate and rhythm",
+          "Breathing rate",
+          "Blood pressure",
+          "SpO2, temperature and report"
         ],
         "points": [
-          "Scene safety and PPE (5 marks)",
-          "Responsiveness, breathing and calling for help (5 marks)",
-          "Compression rate, depth and recoil (5 marks)",
-          "AED pads placed and patient cleared (5 marks)",
-          "CPR resumed and events reported (5 marks)"
+          "Introduction, consent and hand hygiene (5 marks)",
+          "Pulse rate and rhythm (5 marks)",
+          "Breathing rate (5 marks)",
+          "Blood pressure (5 marks)",
+          "SpO2, temperature and report (5 marks)"
         ]
       }
     ],
@@ -8232,25 +8233,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Support a suspected forearm injury on a simulated patient and record your checks.",
+        "question": "Help a conscious adult who is choking, on the training manikin.",
         "steps": [
-          "Introduce yourself, explain the task, gain consent and wear PPE. Do not force the limb straight.",
-          "Check distal circulation, sensation and movement before support. Pad and apply the training splint and sling.",
-          "Recheck circulation, sensation and movement, record the times and give a short handover to the trainer."
+          "Ask 'Are you choking?' and encourage the patient to cough.",
+          "Give up to five back blows between the shoulder blades.",
+          "Give up to five abdominal thrusts, and repeat the cycle if needed.",
+          "Call for help. If the patient becomes unresponsive, start CPR and tell the trainer."
         ],
         "observations": [
-          "Consent, explanation and PPE",
-          "Checks before support",
-          "Padding and splint applied without forcing",
-          "Checks repeated after support",
-          "Times recorded and handover given"
+          "Choking recognised and patient asked",
+          "Back blows given correctly",
+          "Abdominal thrusts given correctly",
+          "Help called",
+          "Action when the patient becomes unresponsive"
         ],
         "points": [
-          "Consent, explanation and PPE (5 marks)",
-          "Checks before support (5 marks)",
-          "Padding and splint applied without forcing (5 marks)",
-          "Checks repeated after support (5 marks)",
-          "Times recorded and handover given (5 marks)"
+          "Choking recognised and patient asked (5 marks)",
+          "Back blows given correctly (5 marks)",
+          "Abdominal thrusts given correctly (5 marks)",
+          "Help called (5 marks)",
+          "Action when the patient becomes unresponsive (5 marks)"
         ]
       }
     ],
@@ -9770,25 +9772,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Control external bleeding on a simulation model and report signs of shock.",
+        "question": "Care for a simulated patient with heat exhaustion and hand over your findings.",
         "steps": [
-          "Check scene safety and wear gloves and eye protection. Call for help.",
-          "Apply direct pressure with a dressing, then a pressure bandage. Do not remove the first dressing.",
-          "Look for signs of shock, keep the patient warm and lying down as instructed, and hand over findings and times."
+          "Check scene safety and move the patient to shade or a cool place.",
+          "Loosen tight clothing and cool the patient with water and fanning.",
+          "Give sips of water or ORS only if the patient is fully alert.",
+          "Recheck the vitals. If the patient becomes drowsy, place them in the recovery position and hand over."
         ],
         "observations": [
-          "Scene safety, PPE and calling for help",
-          "Direct pressure with a dressing",
-          "Pressure bandage without removing the first dressing",
-          "Signs of shock checked and patient kept warm",
-          "Findings and times handed over"
+          "Scene safety and moved to shade",
+          "Cooling methods used",
+          "Fluids only when fully alert",
+          "Recovery position when drowsy",
+          "Vitals rechecked and handed over"
         ],
         "points": [
-          "Scene safety, PPE and calling for help (5 marks)",
-          "Direct pressure with a dressing (5 marks)",
-          "Pressure bandage without removing the first dressing (5 marks)",
-          "Signs of shock checked and patient kept warm (5 marks)",
-          "Findings and times handed over (5 marks)"
+          "Scene safety and moved to shade (5 marks)",
+          "Cooling methods used (5 marks)",
+          "Fluids only when fully alert (5 marks)",
+          "Recovery position when drowsy (5 marks)",
+          "Vitals rechecked and handed over (5 marks)"
         ]
       }
     ],
@@ -10954,25 +10957,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Complete a simulated response, hand the patient over using SBAR and prepare the ambulance kit for the next call.",
+        "question": "Protect the spine of a simulated fall patient and move them onto a spine board with your team.",
         "steps": [
-          "Check scene safety and PPE, assess the simulated patient and record one set of vital signs.",
-          "Give an SBAR handover to the trainer acting as the receiving clinician.",
-          "Clean the training equipment, place used items in the correct waste bin, restock the kit and report one defect or shortage."
+          "Hold the head in line with the body and keep holding it until the patient is secured.",
+          "Size and apply the cervical collar on the trainer's equipment.",
+          "Log roll the patient on the head holder's count and slide in the spine board.",
+          "Strap the patient and secure the head, then remove and dispose of your gloves and clean your hands."
         ],
         "observations": [
-          "Scene safety, PPE and assessment",
-          "Vital signs recorded with units and time",
-          "SBAR handover in the right order",
-          "Cleaning and waste segregation",
-          "Kit restocked and defect reported"
+          "Head held in line",
+          "Cervical collar sized and applied",
+          "Log roll on command",
+          "Patient strapped and head secured",
+          "Gloves disposed and hands cleaned"
         ],
         "points": [
-          "Scene safety, PPE and assessment (5 marks)",
-          "Vital signs recorded with units and time (5 marks)",
-          "SBAR handover in the right order (5 marks)",
-          "Cleaning and waste segregation (5 marks)",
-          "Kit restocked and defect reported (5 marks)"
+          "Head held in line (5 marks)",
+          "Cervical collar sized and applied (5 marks)",
+          "Log roll on command (5 marks)",
+          "Patient strapped and head secured (5 marks)",
+          "Gloves disposed and hands cleaned (5 marks)"
         ]
       }
     ],

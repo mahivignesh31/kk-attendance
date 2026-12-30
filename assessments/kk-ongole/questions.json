@@ -5024,18 +5024,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Make and test one straight CAT6 patch lead.",
+        "question": "Punch down a CAT6 cable into an RJ45 wall jack and test the link.",
         "steps": [
-          "Take a CAT6 cable and two RJ45 plugs.",
-          "Terminate both ends in the T568B colour order.",
-          "Test the lead with a LAN tester.",
-          "Write the tester result on the result line."
+          "Strip the jacket and keep each pair twisted up to the jack.",
+          "Lay the conductors on the jack in the T568B colour order.",
+          "Punch them down with the impact tool and fit the jack in the faceplate.",
+          "Test the link from the jack with a patch lead and a LAN tester, and write the result."
+        ],
+        "observations": [
+          "Pair twists kept up to the jack",
+          "Colour order used on the jack",
+          "Punch-down with the impact tool",
+          "LAN tester, pins 1 to 8",
+          "Fault found, if any"
         ],
         "points": [
-          "Both ends follow T568B: orange-white, orange, green-white, blue, blue-white, green, brown-white, brown",
-          "The latch and the conductors sit fully inside each plug",
-          "The tester shows pins 1 to 8 straight through",
-          "The written result matches the tester, including any fault"
+          "Pair twists kept up to the jack (5 marks)",
+          "Colour order used on the jack (5 marks)",
+          "Punch-down with the impact tool (5 marks)",
+          "LAN tester, pins 1 to 8 (5 marks)",
+          "Fault found, if any (5 marks)"
         ]
       }
     ],
@@ -6667,18 +6675,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Connect the CPE and record the link.",
+        "question": "Secure the customer's router and join a phone to the new Wi-Fi.",
         "steps": [
-          "Seat the incoming lead in the ONT as the trainer has set it.",
-          "Connect an Ethernet lead from the ONT LAN port to the router WAN port.",
-          "Switch on the power adapter for each device.",
-          "Write which lights are steady, and the download and upload you would record from a speed test."
+          "Log in to the router from a laptop or phone using the address on its label.",
+          "Change the Wi-Fi name (SSID) to the one the trainer gives you.",
+          "Set WPA2 security with the trainer's password, and change the admin password.",
+          "Save, join a phone to the new Wi-Fi, and write the IP address the phone receives."
+        ],
+        "observations": [
+          "Router login address used",
+          "New Wi-Fi name",
+          "Security type set",
+          "Admin password changed",
+          "Phone joined and its IP address"
         ],
         "points": [
-          "The ONT is powered and its link light is on",
-          "The router WAN port is cabled to the ONT LAN port",
-          "Each power adapter matches its device",
-          "Download and upload are recorded, or the reason a test could not run is written"
+          "Router login address used (5 marks)",
+          "New Wi-Fi name (5 marks)",
+          "Security type set (5 marks)",
+          "Admin password changed (5 marks)",
+          "Phone joined and its IP address (5 marks)"
         ]
       }
     ],
@@ -8280,18 +8296,26 @@
     ],
     "domain_practical": [
       {
-        "question": "Find and fix the fault the trainer has set on the broadband bench, then record it.",
+        "question": "The ONT shows a red LOS light. Check the fibre path on the training setup and record the result.",
         "steps": [
-          "Write the symptom before you move any lead.",
-          "Check power and both adapters, then the cables, then the ONT and router lights.",
-          "Test the suspect Ethernet lead with a LAN tester and re-terminate it if it fails.",
-          "Write the fault, what you changed, and the result: restored, partly restored, or escalated."
+          "Write the ONT lights before you touch anything. Never look into a fibre end.",
+          "Check the drop cable and patch cord for sharp bends, crushing or a loose connector.",
+          "Clean the connector with the cleaner the trainer gives you and reseat it firmly.",
+          "Write the ONT lights after the change, and whether the fault is restored or escalated."
+        ],
+        "observations": [
+          "ONT lights before",
+          "Bends or damage on the cable",
+          "Connector cleaned and reseated",
+          "ONT lights after",
+          "Result: restored or escalated"
         ],
         "points": [
-          "The symptom is written before any lead is moved",
-          "Power, cables and lights are checked in that order",
-          "The faulty lead or connector is found and tested",
-          "The result written matches what the trainer sees on the bench"
+          "ONT lights before (5 marks)",
+          "Bends or damage on the cable (5 marks)",
+          "Connector cleaned and reseated (5 marks)",
+          "ONT lights after (5 marks)",
+          "Result: restored or escalated (5 marks)"
         ]
       }
     ]
@@ -9347,19 +9371,26 @@
     ],
     "domain_practical": [
       {
-        "question": "A customer has no internet. Find the fault and close the visit.",
+        "question": "Complete a new broadband installation on the training board and hand it over to the customer.",
         "steps": [
-          "Check the mains socket and both power adapters.",
-          "Read the ONT lights, then the router WAN light.",
-          "Test the Ethernet lead with a LAN tester.",
-          "Confirm the Wi-Fi name and that the phone or laptop is joined to it.",
-          "On the result line, write the fault you found and one sentence you would say to the customer."
+          "Route the cable along the board and clip it neatly, with no sharp bends.",
+          "Mount the ONT and the router, connect them, and power each with its own adapter.",
+          "Run a wired speed test and join the customer's phone to the Wi-Fi.",
+          "Fill in the job card, get it signed, and tell the customer one thing about using the service."
+        ],
+        "observations": [
+          "Cable route and clipping",
+          "ONT and router mounted and powered",
+          "Wired speed test (Mbps)",
+          "Customer's phone joined to Wi-Fi",
+          "Job card signed and customer told"
         ],
         "points": [
-          "The checks follow this order: power, ONT, router, cable, Wi-Fi",
-          "The Ethernet lead is tested with a LAN tester",
-          "The fault written is the fault the trainer set",
-          "The customer sentence says what was fixed, or what happens next, in plain words"
+          "Cable route and clipping (5 marks)",
+          "ONT and router mounted and powered (5 marks)",
+          "Wired speed test (Mbps) (5 marks)",
+          "Customer's phone joined to Wi-Fi (5 marks)",
+          "Job card signed and customer told (5 marks)"
         ]
       }
     ],

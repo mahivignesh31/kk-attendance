@@ -2071,7 +2071,10 @@ def candidate_page(person: dict, test: str, questions: dict):
         for number, step in enumerate(task["steps"], 1):
             story.append(Paragraph(f"{number}. {_pdf_esc(step)}", style["q"]))
         story.append(Spacer(1, 1 * mm))
-        headers, rows = sheet["domain_table"]
+        if task.get("observations"):
+            headers, rows = ["Check", "What you found"], [[label, ""] for label in task["observations"]]
+        else:
+            headers, rows = sheet["domain_table"]
         story.append(_blank_table(headers, rows, style))
         story.append(Spacer(1, 1 * mm))
         story.append(_marks_box(sheet["domain"], style))

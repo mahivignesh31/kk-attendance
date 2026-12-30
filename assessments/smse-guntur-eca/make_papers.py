@@ -156,10 +156,10 @@ PRACTICALS = {
 
 # Simulated patients for the candidate's own practical sheet.
 PATIENTS = {
-    "monthly-1": [("Ramesh", 52, "collapsed at a bus stand"), ("Lakshmi", 61, "collapsed at a market"), ("Suresh", 45, "collapsed at a workplace canteen"), ("Padma", 58, "collapsed at home")],
-    "monthly-2": [("Anil", 24, "fell from a two-wheeler"), ("Kavya", 19, "slipped on wet stairs"), ("Venkat", 36, "fell from a ladder"), ("Sravani", 28, "fell while playing kabaddi")],
-    "monthly-3": [("Prasad", 33, "cut his forearm on glass"), ("Rani", 41, "cut her hand on a sickle"), ("Mahesh", 27, "cut his leg on metal sheet"), ("Divya", 30, "cut her forearm in a kitchen fall")],
-    "prefinal": [("Narayana", 67, "is breathless at home"), ("Sujatha", 55, "has chest discomfort"), ("Kumar", 48, "fainted at work"), ("Bhavani", 72, "fell and hit her head")],
+    "monthly-1": [("Suresh", 45, "feels dizzy at work")],
+    "monthly-2": [("Kavya", 30, "is choking on food at a hotel")],
+    "monthly-3": [("Venkat", 36, "has been working in the sun at a construction site")],
+    "prefinal": [("Mahesh", 27, "fell from a scaffold and complains of neck pain")],
 }
 
 
