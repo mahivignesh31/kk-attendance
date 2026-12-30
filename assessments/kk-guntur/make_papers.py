@@ -528,7 +528,12 @@ CUSTOMERS = [
     ("Noor", "AC not cooling", "Blue Star 1 ton", "210 V"),
     ("Pavan", "Dishwasher will not start", "IFB 12 place", "230 V"),
 ]
-CUSTOMERS_BY_TEST = {}
+# One task per test, the same for every candidate in the batch. Each test has its own appliance.
+CUSTOMERS_BY_TEST = {
+    "monthly-1": [("Ravi", "New refrigerator, check before first use", "Whirlpool 190 L", "230 V")],
+    "monthly-2": [("Sita", "Washer not draining", "LG 7 kg", "230 V")],
+    "prefinal": [("Arun", "Fridge not cooling", "Samsung 253 L", "230 V")],
+}
 
 
 def people(batches=("BT26D023707", "BT26D023737", "BT26D024402"), expected_count=35) -> list[dict]:
@@ -594,6 +599,8 @@ def _visit(person: dict, test: str | None = None) -> tuple[str, str, str, str]:
     shift = sum(ord(character) for character in person["batch"])
     scenarios = CUSTOMERS_BY_TEST.get(test, CUSTOMERS)
     customer, complaint, model, volts = scenarios[(person["serial"] - 1 + shift) % len(scenarios)]
+    if test in CUSTOMERS_BY_TEST:
+        return customer, complaint, model, volts
     base = int(volts.split()[0])
     supply = base + (person["serial"] % 4) * 5
     return customer, complaint, model, f"{supply} V"
@@ -639,7 +646,7 @@ def practical_story(person: dict, test: str):
     story = [info, Spacer(1, 2 * mm)]
     if test == "monthly-1":
         story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-        story.append(Paragraph("Inspect this refrigerator. Write what you found. This card is only yours.", style["q"]))
+        story.append(Paragraph("Inspect this refrigerator before the customer uses it. Write what you found. This task is the same for every candidate.", style["q"]))
         story.append(Paragraph(f"Customer {customer}. Model {model}. Complaint: {complaint}. Supply on the card: {volts}.", style["q"]))
         story.append(rec._blank_table(
             ["Check", "What you found"],
@@ -650,7 +657,7 @@ def practical_story(person: dict, test: str):
         story.extend(rec.office_story(person, test, style))
     elif test == "monthly-2":
         story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-        story.append(Paragraph("This machine is not draining. Write what you found. This card is only yours.", style["q"]))
+        story.append(Paragraph("This washing machine is not draining. Write what you found. This task is the same for every candidate.", style["q"]))
         story.append(Paragraph(f"Customer {customer}. Model {model}. Complaint: {complaint}.", style["q"]))
         story.append(rec._blank_table(
             ["Check", "What you found"],
@@ -675,10 +682,10 @@ def practical_story(person: dict, test: str):
         story.extend(rec.office_story(person, test, style))
     else:
         story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
-        story.append(Paragraph(f"{customer} says {model} is not cooling. Close the visit. Do not vent refrigerant.", style["q"]))
+        story.append(Paragraph(f"{customer} says the {model} refrigerator is not cooling. Close the visit. Do not vent refrigerant. This task is the same for every candidate.", style["q"]))
         story.append(rec._blank_table(
             ["Check", "What you found"],
-            [["Fridge or split AC", ""], ["Power and earth", ""], ["Seal or filter", ""], ["Refrigerant on the label", ""], ["Sentence for the customer", ""]],
+            [["Thermostat setting", ""], ["Power and earth", ""], ["Door seal and condenser coil", ""], ["Refrigerant on the label", ""], ["Sentence for the customer", ""]],
             style,
         ))
         story.append(rec._marks_box(25, style))

@@ -16,11 +16,6 @@ def main(tests=None):
     module.ORG = "SMSE - GUNTUR"
     module.SANCTION = "SO26D021934"
     module.PREFIX = "SMSE_Guntur_MST"
-    module.CUSTOMERS_BY_TEST = {
-        "monthly-1": [row for row in module.CUSTOMERS if "Fridge" in row[1]],
-        "monthly-2": [row for row in module.CUSTOMERS if "Washer" in row[1]],
-        "prefinal": [row for row in module.CUSTOMERS if "Fridge" in row[1] or "AC" in row[1]],
-    }
     bank_path = HERE / "questions.json"
     source = bank_path if bank_path.exists() else SOURCE / "questions.json"
     bank = json.loads(source.read_text(encoding="utf-8"))
