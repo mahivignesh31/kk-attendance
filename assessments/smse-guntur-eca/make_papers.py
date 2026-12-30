@@ -215,7 +215,8 @@ def practical_story(module):
 
         style = rec._sheet_styles()
         task = module.DOMAIN_PRACTICALS[test]
-        name, age, event = PATIENTS[test][(person["serial"] - 1) % len(PATIENTS[test])]
+        # One simulated patient per test, the same for every candidate in the batch.
+        name, age, event = PATIENTS[test][0]
         left = [
             Paragraph(f"Trade: <b>{rec._pdf_esc(module.TRADE)}</b>", style["meta"]),
             Paragraph(f"Sanction Order: <b>{module.SANCTION}</b>", style["meta"]),
@@ -237,7 +238,7 @@ def practical_story(module):
         story = [info, Spacer(1, 2 * mm)]
         story.append(Paragraph("<b>PRACTICAL TASK | 25 MARKS</b>", style["q"]))
         story.append(Paragraph(rec._pdf_esc(task["question"]), style["q"]))
-        story.append(Paragraph(f"Simulated patient: {name}, {age} years, {event}.", style["q"]))
+        story.append(Paragraph(f"Simulated patient: {name}, {age} years, {event}. This task is the same for every candidate.", style["q"]))
         for number, step in enumerate(task["steps"], 1):
             story.append(Paragraph(f"{number}. {rec._pdf_esc(step)}", style["q"]))
         story.append(rec._blank_table(

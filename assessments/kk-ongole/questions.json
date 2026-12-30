@@ -7144,6 +7144,16 @@
           "Time and customer confirmation",
           "Do not invent a result you did not see"
         ]
+      },
+      {
+        "question": "How do you check and improve weak Wi-Fi at a customer's home?",
+        "points": [
+          "Check the signal near the router and in the weak room",
+          "Move the router to a central, open place away from metal and walls",
+          "Choose a less crowded channel or the 5 GHz band where the device supports it",
+          "Check how many devices are connected and the plan speed",
+          "Record the reading before and after the change"
+        ]
       }
     ],
     "soft": [
@@ -8265,6 +8275,23 @@
           "Names, figures and file names match the candidate's practical paper",
           "Office operations and formulas are completed as instructed",
           "Files are saved and open correctly"
+        ]
+      }
+    ],
+    "domain_practical": [
+      {
+        "question": "Find and fix the fault the trainer has set on the broadband bench, then record it.",
+        "steps": [
+          "Write the symptom before you move any lead.",
+          "Check power and both adapters, then the cables, then the ONT and router lights.",
+          "Test the suspect Ethernet lead with a LAN tester and re-terminate it if it fails.",
+          "Write the fault, what you changed, and the result: restored, partly restored, or escalated."
+        ],
+        "points": [
+          "The symptom is written before any lead is moved",
+          "Power, cables and lights are checked in that order",
+          "The faulty lead or connector is found and tested",
+          "The result written matches what the trainer sees on the bench"
         ]
       }
     ]

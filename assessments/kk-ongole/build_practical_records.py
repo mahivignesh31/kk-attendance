@@ -804,7 +804,7 @@ ASSESSMENTS = {
         "folder": "Monthly_Test_3_PowerPoint",
         "kind": "ppt",
         "domain_max": 15,
-        "domain_note": "Monthly Test 3 has no separate domain practical total. These 15 marks are Domain written question 1 (No Service). Record them on this page. Do not award the same 15 marks again on the answer script.",
+        "domain_note": "These 15 marks are the domain practical on the Monthly Test 3 question paper.",
         "objective": "Handle a No Service complaint, and write the symptom, the checks, the change and the result.",
         "tools": "ONT, router, both power adapters, Ethernet lead, LAN tester, a test phone, this record.",
         "steps": [
@@ -1638,8 +1638,17 @@ SHEET_TABLES = {
     },
     "monthly-3": {
         "title": "MONTHLY TEST 3",
-        "domain": 0,
-        "domain_table": None,
+        "domain": 25,
+        "domain_table": (
+            ["Check", "What you found"],
+            [
+                ["Symptom before any lead was moved", ""],
+                ["Power and adapters", ""],
+                ["ONT and router lights", ""],
+                ["LAN tester result", ""],
+                ["Fault, change made and result", ""],
+            ],
+        ),
         "it": [
             {
                 "marks": 25,

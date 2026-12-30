@@ -950,6 +950,16 @@ DOMAIN_TABLES = {
             ["Reason, if a reading was not taken", ""],
         ],
     ),
+    "Monthly_Test_3": (
+        ["Check", "What you found"],
+        [
+            ["Symptom before any lead was moved", ""],
+            ["Power and adapters", ""],
+            ["ONT and router lights", ""],
+            ["LAN tester result", ""],
+            ["Fault, change made and result", ""],
+        ],
+    ),
     "Prefinal_Test": (
         ["Check", "What you found"],
         [
